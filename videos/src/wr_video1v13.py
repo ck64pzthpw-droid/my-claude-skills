@@ -32,6 +32,15 @@ def src_t(T):
     return T - D2
 
 # ---------------------------------------------------------------- on screen
+V.LT_TAG = "WHITEROOM GROUP"                          # v13.1: no job title under Alena's name (Polina)
+import numpy as np
+from PIL import Image
+def _shade(im):                                       # v13.1: soft dark gradient at the bottom-left so "4 meses" reads
+    a = np.asarray(im.convert("RGB")).astype(np.float32); h, w = a.shape[:2]
+    y = np.linspace(0, 1, h)[:, None]; x = np.linspace(0, 1, w)[None, :]
+    k = np.clip((y - 0.45) / 0.55, 0, 1) ** 1.3 * (1 - 0.45 * x) * 0.62
+    return Image.fromarray((a * (1 - k[..., None])).astype(np.uint8))
+V.HOUSE = _shade(V.HOUSE)
 V.DAYS = 120
 M.MONTHS = "4"
 A.WL[:] = [("120", t) if w == "90" else ("cuatro", t) if w == "tres" else (w, t) for w, t in A.WL]

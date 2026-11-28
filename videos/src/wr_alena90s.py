@@ -321,11 +321,12 @@ def panel(t):
 
 # ---------------------------------------------------------------- lower third: dark, in our colours
 F_LT_NAME = MF(500, 62); F_LT_TAG = MF(600, 22)
+LT_TAG = "DIRECTORA · WHITEROOM GROUP"
 LT = (4.7, 9.25)                                       # lower third in / out
 def lower_third(ov, t, x=X0, y=1150):
     kin = ease_io(prog(t, LT[0], 0.45)); kout = ease_io(prog(t, LT[1], 0.35)); k = kin * (1 - kout)
     if k <= 0: return
-    name = text("Alena", F_LT_NAME, (255, 255, 255, 255)); tag = text("DIRECTORA · WHITEROOM GROUP", F_LT_TAG, GOLD + (255,), 4)
+    name = text("Alena", F_LT_NAME, (255, 255, 255, 255)); tag = text(LT_TAG, F_LT_TAG, GOLD + (255,), 4)
     nw, nh = name.width + 64, 96; tw_, th = tag.width + 40, 44
     box = Image.new("RGBA", (max(nw, tw_), nh + th), (0, 0, 0, 0)); d = ImageDraw.Draw(box)
     d.rectangle([0, 0, tw_ - 1, th - 1], fill=INK + (238,)); d.rectangle([0, th, nw - 1, th + nh - 1], fill=INK + (238,))
