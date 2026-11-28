@@ -48,12 +48,16 @@ A.CH_TXT[:] = [c.replace("=90 días,", "=120 días,").replace("=tres meses?", "=
 L.CHUNKS = V.build_chunks(); M._centre_lines()
 # the question «¿Te imaginas … cuatro meses?» now plays over the full-screen house picture (her lips don't match)
 A.EDGE[:] = [e for e in A.EDGE if not (40.9 < e[0] < 48.45)]
-i = A.EDGE.index((40.9, 0)) + 1
-A.EDGE[i:i] = [(41.3, 0), (41.7, 2), (45.35, 2), (45.7, 1)]
+# v13.2 (Polina): no 1-second flash of Alena on «Ni un céntimo más» — the picture stays full screen from 33.38 to 45.35
+A.EDGE[:] = [e for e in A.EDGE if e not in ((40.45, 2), (40.9, 0))]
+i = A.EDGE.index((33.38, 2)) + 1
+A.EDGE[i:i] = [(45.35, 2), (45.7, 1)]
 _sc3m = M.sc_3m
 def sc_3m_early(t):                                   # the house card now comes in with the cover (41.6), not at 42.85
-    return _sc3m(42.85 + (t - 41.6) * (44.45 - 42.85) / (44.67 - 41.6) if t < 44.67 else t - 0.22)   # "4 meses" lands on «cuatro meses»
+    return _sc3m(42.85 + (t - 41.75) * (44.45 - 42.85) / (44.67 - 41.75) if t < 44.67 else t - 0.22)   # "4 meses" lands on «cuatro meses»
 V.SCENES[:] = [(a, b, sc_3m_early if f is M.sc_3m else f) for a, b, f in V.SCENES]
+# v13.2: the contract stays on screen through «Ni un céntimo más!», the house comes right after it
+V.SCENES[:] = [(a, 41.75 if b == 41.0 else b, f) if a < 41.0 else (41.75 if a == 41.0 else a, b, f) for a, b, f in V.SCENES]
 M.SUB_COVER[:] = [(0, 1330), (37.0, 1330), (37.4, 1480), (99, 1480)]
 
 # ---------------------------------------------------------------- voice + sfx track rebuilt on the output timeline
