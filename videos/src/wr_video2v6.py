@@ -50,6 +50,23 @@ def sc_size(t):                                       # 7.7 - 13.8 "construimos 
     if ka > 0: S.frame_card(fr, c, W / 2, cy + (1 - ka) * 24, CW_, CH_, ka)
     return fr
 
+# v6 (Polina): Alena moved up and down too often. Fewer, longer moves: split from 0.65 s (lower third over the split),
+# neighbouring cuts share one full-screen picture (30.73 alone; 41.30 + 43.97 together)
+import wr_alena90 as A
+A.EDGE[:] = [(0.0, 0), (0.25, 0), (0.65, 1), (7.7, 1), (8.15, 2), (9.95, 2), (10.4, 1), (15.1, 1), (15.48, 2), (25.2, 2), (25.6, 1),
+             (30.2, 1), (30.5, 2), (33.0, 2), (33.35, 1), (40.95, 1), (41.2, 2), (44.3, 2), (44.65, 1), (52.3, 1), (52.65, 2), (99, 2)]
+# full screen: the whole design slides to the centre of the frame (instead of each scene moving itself)
+import numpy as np
+Q.DY = lambda t: 0.0
+_panel = V.panel; COVER_DY = 300
+_FADE = np.clip(np.arange(H, dtype=np.float32) / 90, 0, 1)
+def panel(t):
+    pf = _panel(t); e = A.edge(t); e = e * V.PANEL_H / A.PANEL_H if e <= A.PANEL_H else lerp(V.PANEL_H, H, (e - A.PANEL_H) / (H - A.PANEL_H))
+    dy = int(round(COVER_DY * clamp((e - V.PANEL_H) / (H - V.PANEL_H))))
+    if dy <= 0 or t >= 47.5: return pf
+    sh = pf.crop((0, 0, W, H - dy)); sh.putalpha(Image.fromarray((_FADE[:H - dy, None].repeat(W, 1) * 255).astype(np.uint8)))
+    out = V.GROUND.copy().convert("RGBA"); out.alpha_composite(sh, (0, dy)); return out
+V.panel = panel
 V.SCENES[:] = [(a, b, sc_size if f is Q.sc_size else f) for a, b, f in V.SCENES]
 
 if __name__ == "__main__":
