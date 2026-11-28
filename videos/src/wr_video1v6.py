@@ -118,6 +118,7 @@ def sc_plot(t):                                       # 14.7 - 19.3 the E70 Pro 
         put(fr, pl, X0, 880 + (1 - ease_out(kl)) * 14, ease_out(kl))
     return fr
 
+MONTHS = "3"                                          # Video 1 v13: "4" (Polina 2026-11-28)
 def sc_3m(t):                                         # the house appears only after Alena's "en tan solo tres meses?"
     fr = V.GROUND.copy()
     V.label_swap(fr, [(42.85, "Tu propia casa"), (45.6, "Mensaje privado")], t)
@@ -125,7 +126,7 @@ def sc_3m(t):                                         # the house appears only a
     r = V.show_card(fr, V.card_img(V.HOUSE, 1.02 + 0.07 * prog(t, 42.85, 5.0), 0.6, 0.5), V.CARD_CY, kin)
     k3 = prog(t, 44.45, 0.45)                         # "3 meses" on "tres meses?"
     if r and k3 > 0:                                  # big thin "3 meses" on the card's bottom-left
-        n = text("3", MF(300, 150), (255, 255, 255, 255), -2); u = text("meses", MF(400, 50), GOLD + (255,), 1)
+        n = text(MONTHS, MF(300, 150), (255, 255, 255, 255), -2); u = text("meses", MF(400, 50), GOLD + (255,), 1)
         x, y = r[0] + 40, r[1] + CHD - 40 - n.height
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         lay.alpha_composite(n, (int(x), int(y))); lay.alpha_composite(u, (int(x + n.width + 10), int(y + n.height - u.height - 26)))

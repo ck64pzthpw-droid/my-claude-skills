@@ -173,6 +173,7 @@ def sc_sin(t):                                        # 19.3 - 24.1 three things
             fr.alpha_composite(ss_done(ln, W, 8), (0, int(cy - 2)))
     return fr
 
+DAYS = 90                                             # Video 1 v13: 120 (Polina 2026-11-28)
 STEPS = ["Contrato", "Fábrica", "Envío", "Llaves"]
 FACTS = ["S70", "38,7 m²", "2 dormitorios", "Llave en mano"]   # facts row under the interiors
 def sc_90(t):                                         # 24.1 - 30.95 90 days -> keys -> finished interior
@@ -180,8 +181,8 @@ def sc_90(t):                                         # 24.1 - 30.95 90 days -> 
     label_swap(fr, [(24.15, "Del contrato a las llaves"), (26.25, "Tus llaves"), (27.7, "Lista para vivir")], t)
     kout = ease_io(prog(t, 26.1, 0.35))
     if kout < 1:
-        a = 1 - kout; kr = ease_io(prog(t, 24.4, 1.3)); n = int(round(90 * kr))
-        num = text(str(n), MF(200, 300), GOLD + (255,), -6); ref = text("90", MF(200, 300), GOLD + (255,), -6)
+        a = 1 - kout; kr = ease_io(prog(t, 24.4, 1.3)); n = int(round(DAYS * kr))
+        num = text(str(n), MF(200, 300), GOLD + (255,), -6); ref = text(str(DAYS), MF(200, 300), GOLD + (255,), -6)
         u = text("días", MF(300, 66), (255, 255, 255, 255))
         wtot = ref.width + 16 + u.width; x = (W - wtot) / 2; y = EY + 40
         kin = ease_out(prog(t, 24.2, 0.35))
