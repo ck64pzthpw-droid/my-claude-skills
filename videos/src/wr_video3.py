@@ -60,6 +60,8 @@ A.CH_TXT[:] = ["Una casa cápsula / =modular", "de White Room Group / llega a / 
     "=no marcan.", "Y todo esto / puede estar / =en tu terreno", "en tan solo / =cuatro meses.",
     "Escribe / =«CASA»", "en comentarios / y te ayudamos", "a elegir / =la tuya."]
 assert sum(len(c.replace("/", " ").replace("=", " ").split()) for c in A.CH_TXT) == len(WL)
+# v2 (Polina 2026-11-29): subtitles never over her face -> on her chest in the split (face sits right under the seam)
+V.SUB_CY = L.SUB_CY = 1700
 L.CHUNKS = V.build_chunks(); L.CHUNKS[-1].end = VID_END
 M._centre_lines()
 M.SUB_COVER[:] = [(0, 1330), (99, 1330)]
