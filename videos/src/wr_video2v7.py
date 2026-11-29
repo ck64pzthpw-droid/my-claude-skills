@@ -5,7 +5,7 @@
 #  - 100 -> 200 m²: long capsule -> big single-storey -> two-storey (refs/v2v7, Polina's generations)
 #  - interior, sci-fi control and the final "casa de tus sueños": her interiors / house
 # Usage: wr_video2v7.py preview OUT_PREFIX t1,t2,...   |   wr_video2v7.py full OUT.mp4
-import sys, glob
+import sys, glob, wave
 import numpy as np
 from PIL import Image
 from wr15_luban import W, H
@@ -119,6 +119,67 @@ for _n, _f in list(vars(Q).items()):
     if _s2 != _src: exec(_s2, Q.__dict__); _new[_f] = Q.__dict__[_n]
 V.SCENES[:] = [(a, b, _new.get(f, f)) for a, b, f in V.SCENES]
 print("warm-patched:", sorted(f.__name__ for f in _new))
+
+
+# v7.6 (Polina): new ending audio instead of «Escríbenos por mensaje privado…»; extra pause trimmed;
+# her lips no longer match, so from here on only the design is shown (full-screen cover, no face)
+END_MP3 = RP + "alena-ending-v4.mp3"
+T0 = 47.55                                                # old «Escríbenos» started at 47.64
+A_SEG, B_SEG = (0.05, 1.68), (1.95, 7.0)                  # 0.36 s silence after «¿…así?» cut to ~0.18 s
+OFF_A = T0 - A_SEG[0]; OFF_B = T0 + (A_SEG[1] - A_SEG[0]) - B_SEG[0]
+_wa = [("¿Te", 0.08), ("imaginas", 0.30), ("viviendo", 0.80), ("así?", 1.38)]
+_wb = [("Escribe", 2.05), ("CASA", 2.75), ("en", 3.10), ("comentarios", 3.30), ("y", 4.33), ("te", 4.45), ("ayudamos", 4.60),
+       ("a", 5.12), ("elegir", 5.20), ("tu", 5.72), ("casa", 5.95), ("del", 6.42), ("futuro", 6.62)]
+_i = [w for w, _ in A.WL].index("Escríbenos")
+A.WL[_i:] = [(w, round(x + OFF_A, 2)) for w, x in _wa] + [(w, round(x + OFF_B, 2)) for w, x in _wb]
+A.CH_TXT[-3:] = ["¿Te imaginas / =viviendo así?", "Escribe / =CASA / en comentarios", "y te ayudamos / =a elegir", "tu casa / =del futuro"]
+VID_END = round(OFF_B + 6.92 + 0.22, 2); LOGO_T = VID_END + 0.22; TOTAL = LOGO_T + 2.75
+for m in (Q, V): m.VID_END, m.LOGO_T, m.TOTAL = VID_END, LOGO_T, TOTAL
+CTA_T = round(OFF_B + 2.05 - 0.1, 2); Q.CTA_T = V.CTA_T = CTA_T
+A.EDGE[:] = [e for e in A.EDGE if e[0] < T0 - 0.4] + [(T0 - 0.35, 1), (T0 - 0.05, 2), (99, 2)]
+L.CHUNKS = V.build_chunks(); L.CHUNKS[-1].end = VID_END
+exec(textwrap.dedent(inspect.getsource(V.cta_button)).replace('"Escríbenos"', '"Escribe CASA"'), V.__dict__)
+ECY = 820                                                 # full-screen end: house card centred lower (no Alena below any more)
+V.CTA_CY = ECY + V.CHD / 2
+def sc_cta(t):
+    fr = V.GROUND.copy()
+    V.label_swap(fr, [(T0 + 0.05, "Así se vive"), (CTA_T, "Escribe CASA"), (OFF_B + 5.6, "Tu casa del futuro")], t, ECY - V.CHD / 2 - 62)
+    V.show_card(fr, V.card_img(A.HOUSE, 1.0 + 0.02 * Q.prog(t, T0, 6.5)), ECY, Q.ease_out(Q.prog(t, T0 - 0.05, 0.5)))
+    return fr
+V.SCENES[:] = [(a, b, sc_cta if f.__name__ == "sc_cta" else f) for a, b, f in V.SCENES]
+SUB_END = int(V.CTA_CY + 75 + 105)
+_draw0 = L.draw_subs
+def draw_subs2(layer, t):                                 # on the end cover: subtitles under the house card
+    if t < T0 - 0.05: return _draw0(layer, t)
+    tmp = Image.new("RGBA", (W, H), (0, 0, 0, 0)); Q._draw_subs(tmp, t); sh = SUB_END - V.SUB_CY
+    layer.alpha_composite(tmp.crop((0, 0, W, H - sh)), (0, sh))
+L.draw_subs = draw_subs2
+
+def make_voice(path):                                     # source voice up to T0, then the new ending (level-matched)
+    sr = 44100; rd = lambda f, *a: np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", *a, "-i", f, "-ac", "2", "-ar", str(sr),
+                    "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).copy()
+    src = rd(A.SRC); new = rd(END_MP3)
+    rms = lambda x: float(np.sqrt((x ** 2).mean()) + 1e-9)
+    g = rms(src[int(40 * sr):int(47 * sr)]) / rms(new[int(0.1 * sr):int(6.9 * sr)])
+    out = np.zeros((int((TOTAL + 1) * sr), 2), np.float32); n0 = int(T0 * sr); fade = int(0.04 * sr)
+    out[:n0] = src[:n0]; out[n0 - fade:n0] *= np.linspace(1, 0, fade)[:, None]
+    for (a, b), off in ((A_SEG, OFF_A), (B_SEG, OFF_B)):
+        seg = new[int(a * sr):int(b * sr)] * g; f2 = int(0.02 * sr); seg[:f2] *= np.linspace(0, 1, f2)[:, None]; seg[-f2:] *= np.linspace(1, 0, f2)[:, None]
+        i = int((off + a) * sr); out[i:i + len(seg)] += seg
+    with wave.open(path, "wb") as f:
+        f.setnchannels(2); f.setsampwidth(2); f.setframerate(sr); f.writeframes((np.clip(out, -1, 1) * 32767).astype("<i2").tobytes())
+def run(out):
+    Q.extract(); os.makedirs(V.TMP + "/v2o", exist_ok=True); sfx = V.TMP + "/v2_sfx.wav"; Q.make_sfx(sfx)
+    voice = V.TMP + "/v2_voice.wav"; make_voice(voice); n = int(round(TOTAL * Q.FPS))
+    from multiprocessing import Pool
+    with Pool(os.cpu_count()) as pool: pool.map(Q._frame, range(n), chunksize=4)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(Q.FPS), "-i", f"{V.TMP}/v2o/%04d.jpg", "-i", voice, "-i", sfx,
+        "-filter_complex", "[1:a]aresample=44100,apad[v];[2:a]aresample=44100[s];"
+        "[v][s]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.84:level=false,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
+        "-map", "0:v", "-map", "[a]", "-t", str(TOTAL), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-profile:v", "high", "-level", "4.1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+        "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], check=True)
+Q.run = run
 
 if __name__ == "__main__":
     if sys.argv[1] == "full":
