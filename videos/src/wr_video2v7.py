@@ -16,7 +16,7 @@ import wr15_luban as L
 import wr_video2v6 as P6
 import wr_video2 as Q
 
-INK = (0x1C, 0x1A, 0x17)                                 # Polina: the dark tone used everywhere (site, buttons)
+INK = (29, 27, 26)   # = #1C1A17 after the H.264 conversion (encoder shifts it ~2 levels warmer); was (0x1C, 0x1A, 0x17)                                 # Polina: the dark tone used everywhere (site, buttons)
 S.INK = V.INK = INK
 # v7.1 (Polina): almost black, no warm cast -> flat #1C1A17, no soft light spot (it added +9 and turned brownish), faint grid only
 from PIL import ImageDraw
@@ -30,9 +30,9 @@ Q.INK = INK
 
 RP = V.HERE + "/refs/v2v7/"
 Q.REC[:] = sorted(glob.glob(V.TMP + "/recf2/r_*.jpg"))
-P6.CAPS = L.cover(RP + "p05.png", P6.CW_ * 2, P6.CH_ * 2, 0.5, 0.55)      # long capsule
+P6.CAPS = L.cover(RP + "p18-larga-bosque.png", P6.CW_ * 2, P6.CH_ * 2, 0.6, 0.6)   # v7.2: long house in a Spanish pine forest (Polina)
 P6.BIG = L.cover(RP + "p14.png", P6.CW_ * 2, P6.CH_ * 2, 0.5, 0.55)       # big single-storey
-P6.TWO = L.cover(RP + "p09.png", P6.CW_ * 2, P6.CH_ * 2, 0.55, 0.5)       # two-storey
+P6.TWO = L.cover(RP + "p16-dos-plantas-jardin.png", P6.CW_ * 2, P6.CH_ * 2, 0.5, 0.55)   # v7.2: new two-storey
 def big(name): return L.cover(RP + name, V.CWD * 2, V.CHD * 2, 0.5, 0.5)
 A.INTERIORS[0] = big("p06.png")                          # "lo que te va a sorprender"
 A.INTERIORS[2] = big("p08.png")                          # "está en el interior" + sci-fi control (lit wall rings)
