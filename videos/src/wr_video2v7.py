@@ -22,8 +22,8 @@ S.INK = V.INK = INK
 from PIL import ImageDraw
 def _flat():
     im = Image.new("RGBA", (W, H), INK + (255,)); g = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
-    for x in range(0, W + 1, 90): d.line([(x, 0), (x, H)], fill=(255, 255, 255, 6), width=1)
-    for y in range(V.CYP % 90, H, 90): d.line([(0, y), (W, y)], fill=(255, 255, 255, 6), width=1)
+    for x in range(0, W + 1, 90): d.line([(x, 0), (x, H)], fill=(255, 238, 215, 6), width=1)
+    for y in range(V.CYP % 90, H, 90): d.line([(0, y), (W, y)], fill=(255, 238, 215, 6), width=1)
     im.alpha_composite(g); return im
 V.GROUND = S.GROUND = _flat()
 Q.INK = INK
@@ -98,6 +98,27 @@ def sc_hook(t):
     V.show_card(fr, V.card_img(im, 1.02 + 0.05 * Q.prog(t, T_IN, 2.7)), V.CARD_CY, Q.ease_out(Q.prog(t, T_IN, 0.4)))
     return fr
 V.SCENES[:] = [(a, b, sc_hook if f is Q.sc_hook else f) for a, b, f in V.SCENES]
+
+
+# v7.5 (Polina): no blue or grey on the dark ground -> cards and strokes in our warm palette
+import inspect, textwrap
+CARD_W = (38, 35, 31)                                     # card a touch lighter than #1C1A17, same warm hue
+MUTE = (122, 113, 102)                                    # #7A7166, the site's muted tone (instead of grey/white hairlines)
+CREAM = "(240, 230, 214, 230)"                            # labels: warm white
+Q.CARD_W, Q.MUTE = CARD_W, MUTE
+_REPL = [("(24, 24, 28", "(38, 35, 31"), ("(26, 26, 30", "(38, 35, 31"), ("(20, 20, 22", "(29, 27, 26"),
+         ("(255, 255, 255, 40)", "MUTE + (150,)"), ("(255, 255, 255, 60)", "MUTE + (170,)"), ("(255, 255, 255, 70)", "MUTE + (180,)"),
+         ("(255, 255, 255, 50)", "MUTE + (200,)"), ("(255, 255, 255, 80)", "MUTE + (230,)"),
+         ("(255, 255, 255), 0.2", "MUTE, 0.6"), ("(255, 255, 255), 0.6", "MUTE, 1"),
+         ("(255, 255, 255, 200)", CREAM), ("(255, 255, 255, 230)", CREAM)]
+_new = {}
+for _n, _f in list(vars(Q).items()):
+    if not inspect.isfunction(_f) or _f.__module__ != Q.__name__: continue
+    _src = textwrap.dedent(inspect.getsource(_f)); _s2 = _src
+    for a, b in _REPL: _s2 = _s2.replace(a, b)
+    if _s2 != _src: exec(_s2, Q.__dict__); _new[_f] = Q.__dict__[_n]
+V.SCENES[:] = [(a, b, _new.get(f, f)) for a, b, f in V.SCENES]
+print("warm-patched:", sorted(f.__name__ for f in _new))
 
 if __name__ == "__main__":
     if sys.argv[1] == "full":
