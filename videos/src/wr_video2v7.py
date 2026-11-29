@@ -73,8 +73,34 @@ def compose(t):                                          # dark band under the s
     return _compose(t)
 V.compose = compose
 
+# v7.3 (Polina): the source lip-sync is 25 fps padded to 30 (a duplicate every 6th frame -> visible stutter).
+# Drop the duplicates (decimate) and render the whole video at 25 fps.
+import os, subprocess
+Q.FPS = A.FPS = 25
+def extract():
+    d = V.TMP + "/v2_frames25"; os.makedirs(d, exist_ok=True)
+    if not glob.glob(d + "/*.jpg"):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", A.SRC, "-vf", f"decimate=cycle=6,scale={W}:{H}", "-q:v", "2", d + "/g_%04d.jpg"], check=True)
+    A.GIRL[:] = sorted(glob.glob(d + "/*.jpg"))
+Q.extract = extract
+# v7.3 (Polina): Alena alone, full screen, until «pequeña y estrecha»; only then the scrolling search results come in
+A.EDGE[:] = [(0.0, 0), (2.15, 0), (2.55, 1)] + [e for e in A.EDGE if e[0] >= 7.7]
+T_IN = 2.3
+def sc_hook(t):
+    fr = V.GROUND.copy()
+    V.label_swap(fr, [(T_IN + 0.05, "Casas modulares"), (3.84, "Cosa del pasado")], t)
+    i = min(len(Q.REC) - 1, max(0, int((min(t, 5.0) - T_IN) * 30 * 1.25)))      # recording frames are 30 fps; a bit faster
+    im = Image.open(Q.REC[i]).convert("RGB")
+    kg = Q.ease_io(Q.prog(t, 4.88, 0.5))
+    if kg > 0:
+        g = im.convert("L").convert("RGB"); im = Image.blend(im, Image.blend(g, Image.new("RGB", im.size, (20, 20, 22)), 0.35), kg)
+    V.show_card(fr, V.card_img(im, 1.02 + 0.05 * Q.prog(t, T_IN, 2.7)), V.CARD_CY, Q.ease_out(Q.prog(t, T_IN, 0.4)))
+    return fr
+V.SCENES[:] = [(a, b, sc_hook if f is Q.sc_hook else f) for a, b, f in V.SCENES]
+
 if __name__ == "__main__":
-    if sys.argv[1] == "full": Q.run(sys.argv[2])
+    if sys.argv[1] == "full":
+        import shutil; shutil.rmtree(V.TMP + "/v2o", ignore_errors=True); Q.run(sys.argv[2])
     else:
         Q.extract()
         for tt in sys.argv[3].split(","): V.compose(float(tt)).convert("RGB").save(f"{sys.argv[2]}_{float(tt):05.2f}.jpg", quality=85)
