@@ -82,6 +82,7 @@ def extract():
     if not glob.glob(d + "/*.jpg"):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", A.SRC, "-vf", f"decimate=cycle=6,scale={W}:{H}", "-q:v", "2", d + "/g_%04d.jpg"], check=True)
     A.GIRL[:] = sorted(glob.glob(d + "/*.jpg"))
+    A.GIRL[:3] = [A.GIRL[3]] * 3                         # v7.4: the lip-sync's first 3 frames are a different pose (jump) -> hold frame 4
 Q.extract = extract
 # v7.3 (Polina): Alena alone, full screen, until «pequeña y estrecha»; only then the scrolling search results come in
 A.EDGE[:] = [(0.0, 0), (2.15, 0), (2.55, 1)] + [e for e in A.EDGE if e[0] >= 7.7]
