@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # Video 2 «domótica» v7 (Polina 2026-11-29): her new pictures and screen recording, ground in our tone #1C1A17.
 #  - opening: new screen recording (Google results for modular houses, 2026-11-29), frames in TMP_DIR/recf2:
-#      ffmpeg -i "Запись экрана 2026-11-29 в 16.43.04.mov" -vf "crop=2952:1436:0:0,setpts=PTS/1.6,fps=30,scale=1200:-2" -t 5.8 recf2/r_%04d.jpg
+#      ffmpeg -ss 3.0 -i "Запись экрана 2026-11-29 в 16.43.04.mov" -vf "crop=2952:1436:0:0,setpts=PTS/1.3,fps=30,scale=1200:-2" -t 5.8 recf2/r_%04d.jpg
 #  - 100 -> 200 m²: long capsule -> big single-storey -> two-storey (refs/v2v7, Polina's generations)
 #  - interior, sci-fi control and the final "casa de tus sueños": her interiors / house
 # Usage: wr_video2v7.py preview OUT_PREFIX t1,t2,...   |   wr_video2v7.py full OUT.mp4
 import sys, glob
 import numpy as np
+from PIL import Image
+from wr15_luban import W, H
 import wr_style as S
 import wr_alena90s as V
 import wr_alena90 as A
@@ -16,7 +18,14 @@ import wr_video2 as Q
 
 INK = (0x1C, 0x1A, 0x17)                                 # Polina: the dark tone used everywhere (site, buttons)
 S.INK = V.INK = INK
-V.GROUND = V._ground(); S.GROUND = S._ground()
+# v7.1 (Polina): almost black, no warm cast -> flat #1C1A17, no soft light spot (it added +9 and turned brownish), faint grid only
+from PIL import ImageDraw
+def _flat():
+    im = Image.new("RGBA", (W, H), INK + (255,)); g = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
+    for x in range(0, W + 1, 90): d.line([(x, 0), (x, H)], fill=(255, 255, 255, 6), width=1)
+    for y in range(V.CYP % 90, H, 90): d.line([(0, y), (W, y)], fill=(255, 255, 255, 6), width=1)
+    im.alpha_composite(g); return im
+V.GROUND = S.GROUND = _flat()
 Q.INK = INK
 
 RP = V.HERE + "/refs/v2v7/"
@@ -27,7 +36,14 @@ P6.TWO = L.cover(RP + "p09.png", P6.CW_ * 2, P6.CH_ * 2, 0.55, 0.5)       # two-
 def big(name): return L.cover(RP + name, V.CWD * 2, V.CHD * 2, 0.5, 0.5)
 A.INTERIORS[0] = big("p06.png")                          # "lo que te va a sorprender"
 A.INTERIORS[2] = big("p08.png")                          # "está en el interior" + sci-fi control (lit wall rings)
-A.HOUSE = big("p12.png")                                 # "la casa de tus sueños"
+A.HOUSE = L.cover(RP + "p09.png", V.CWD * 2, V.CHD * 2, 0.62, 0.5)   # v7.1: the whole two-storey house (Polina)
+_cta = Q.sc_cta
+def sc_cta(t):                                           # no push-in, so the house is never cut
+    fr = V.GROUND.copy()
+    V.label_swap(fr, [(47.6, "Mensaje privado"), (50.2, "La casa de tus sueños")], t)
+    V.show_card(fr, V.card_img(A.HOUSE, 1.0 + 0.02 * Q.prog(t, 47.5, 5.0)), V.CARD_CY, Q.ease_out(Q.prog(t, 47.55, 0.5)))
+    return fr
+V.SCENES[:] = [(a, b, sc_cta if f is _cta else f) for a, b, f in V.SCENES]
 
 # subtitles never over Alena's face and out of Instagram's bottom zone (Polina 2026-11-29, same as Video 3 v3):
 # on the seam above her head in the split (she is framed ~170 px lower), under the centred design on full-screen covers
