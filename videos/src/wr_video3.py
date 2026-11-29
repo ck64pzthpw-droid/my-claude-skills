@@ -27,8 +27,8 @@ V.VID_END = VID_END = 46.0; V.LOGO_T = LOGO_T = 46.35; V.TOTAL = TOTAL = 49.35
 V.LT = (-10, -9); V.CTA_T = 99
 
 # presenter framing per shot (she is full-length in the source: zoom 1.5 in the split, row ~70 px above her head)
-A.SHOTS[:] = [(0.0, 1.5, 0.5, 360), (3.4, 1.7, 0.5, 520), (12.28, 1.5, 0.5, 365), (23.2, 1.5, 0.5, 390),
-              (33.44, 1.5, 0.5, 330), (44.16, 1.5, 0.48, 330)]
+A.SHOTS[:] = [(0.0, 1.5, 0.5, 317), (3.4, 1.7, 0.5, 490), (12.28, 1.5, 0.5, 322), (23.2, 1.5, 0.5, 347),
+              (33.44, 1.5, 0.5, 287), (44.16, 1.5, 0.48, 287)]   # v3: her head ~170 px under the seam, room for subtitles
 # 0 = Alena full screen, 1 = split, 2 = picture full screen. 8 moves in 46 s (Polina: not every second)
 A.EDGE[:] = [(0.0, 0), (0.3, 0), (0.7, 1), (2.95, 1), (3.2, 2), (6.0, 2), (6.35, 0),    # cut 3.4 + walk-in
              (9.2, 0), (9.55, 2), (14.2, 2), (14.55, 1),                                 # «Uno» + cut 12.28 + gesture
@@ -60,8 +60,20 @@ A.CH_TXT[:] = ["Una casa cápsula / =modular", "de White Room Group / llega a / 
     "=no marcan.", "Y todo esto / puede estar / =en tu terreno", "en tan solo / =cuatro meses.",
     "Escribe / =«CASA»", "en comentarios / y te ayudamos", "a elegir / =la tuya."]
 assert sum(len(c.replace("/", " ").replace("=", " ").split()) for c in A.CH_TXT) == len(WL)
-# v2 (Polina 2026-11-29): subtitles never over her face -> on her chest in the split (face sits right under the seam)
-V.SUB_CY = L.SUB_CY = 1700
+# v3 (Polina 2026-11-29): subtitles never over her face and not in Instagram's bottom zone -> on the seam, above her head
+V.SUB_CY = L.SUB_CY = 1045
+def _g(a):
+    g = np.zeros((H, W, 4), np.uint8); g[..., :3] = INK; g[..., 3] = (np.repeat(np.clip(a, 0, 0.8)[:, None], W, 1) * 255).astype(np.uint8)
+    return Image.fromarray(g, "RGBA")
+_y = np.arange(H, dtype=np.float32)
+GRAD0 = _g(np.clip((300 - _y) / 300, 0, 1) * 0.35 + np.clip((_y - 1300) / 620, 0, 1) ** 1.2 * 0.45)
+BAND = _g(np.where(_y < 1110, 0.62, 0.62 * np.clip(1 - (_y - 1110) / 110, 0, 1) ** 1.5) * (_y >= 940))   # split only
+_compose = M.compose
+def compose(t):                                          # the band under the seam exists only while the screen is split
+    k = clamp(M.screen_edge(t) / V.PANEL_H) if M.screen_edge(t) <= V.PANEL_H else clamp(1 - (M.screen_edge(t) - V.PANEL_H) / 200)
+    g = GRAD0.copy(); g.alpha_composite(with_alpha(BAND, k)); V.GRAD = g
+    return _compose(t)
+M.compose = compose
 L.CHUNKS = V.build_chunks(); L.CHUNKS[-1].end = VID_END
 M._centre_lines()
 M.SUB_COVER[:] = [(0, 1330), (99, 1330)]
