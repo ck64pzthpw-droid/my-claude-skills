@@ -146,7 +146,7 @@ ECY = 820                                                 # full-screen end: hou
 V.CTA_CY = ECY + V.CHD / 2
 def sc_cta(t):
     fr = V.GROUND.copy()
-    V.label_swap(fr, [(T0 + 0.05, "Así se vive"), (CTA_T, "Escribe CASA"), (OFF_B + 5.6, "Tu casa del futuro")], t, ECY - V.CHD / 2 - 62)
+    V.label_swap(fr, [(T0 + 0.05, "Así se vive"), (OFF_B + 4.3, "Tu casa del futuro")], t, ECY - V.CHD / 2 - 62)
     c = V.card_img(END_IMGS[0][1], 1.0 + 0.03 * Q.prog(t, T0, 7.0))
     for t1, im in END_IMGS[1:]:                           # v7.7 (Polina): not one picture for 7 s -> interior, house, house
         k = Q.ease_io(Q.prog(t, t1 - 0.2, 0.4))
@@ -154,7 +154,8 @@ def sc_cta(t):
     V.show_card(fr, c, ECY, Q.ease_out(Q.prog(t, T0 - 0.05, 0.5)))
     return fr
 V.SCENES[:] = [(a, b, sc_cta if f.__name__ == "sc_cta" else f) for a, b, f in V.SCENES]
-SUB_END = int(V.CTA_CY + 75 + 105)
+SUB_END = int(V.CTA_CY + 95)
+V.CTA_T = Q.CTA_T = 1e6                                  # v7.8 (Polina): no «Escribe CASA» button at the end, only pictures + subtitles
 _draw0 = L.draw_subs
 def draw_subs2(layer, t):                                 # on the end cover: subtitles under the house card
     if t < T0 - 0.05: return _draw0(layer, t)
