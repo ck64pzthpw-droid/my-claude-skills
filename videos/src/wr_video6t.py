@@ -9,8 +9,8 @@ VAR = os.environ.get("VAR", "blur")
 CUT = 3.4
 A.EDGE[:5] = [(0.0, 0), (3.12, 0)]                       # no panel over her at the cut
 # v6 (Polina): calm intro. On «la cocina exterior» the kitchen card appears over her, then glides up into the top half (split)
-T_IN = K.T("cocina") - 0.1; T_UP = T_IN + 0.55; T_SPLIT = T_UP + 0.75
-i = A.EDGE.index((6.25, 0)); j = A.EDGE.index((8.45, 1)); A.EDGE[i:j + 1] = [(T_UP, 0), (T_SPLIT, 1)]
+T_IN = K.T("exterior") - 0.1; T_UP = T_IN; T_RISE = 0.8; T_SPLIT = T_IN + 1.05   # v7: rises from the bottom, never sits on her face
+i = A.EDGE.index((6.25, 0)); j = A.EDGE.index((8.45, 1)); A.EDGE[i:j + 1] = [(T_IN + 0.45, 0), (T_SPLIT, 1)]   # the dark top opens behind the card as it arrives
 T_OUT = 1e9
 V.SCENES[:3] = [(0.0, 6.3, K.sc_alena)]
 _g = A.girl_frame
@@ -22,16 +22,16 @@ def girl_frame(t, split):
         k = ease_io(prog(t, T_OUT, 0.6))
         g = g.convert("RGB").filter(ImageFilter.GaussianBlur(28 * k))
         return Image.blend(g, Image.new("RGB", g.size, K.INK), k).convert("RGBA"), y0
-    if not (2.6 < t < 4.6): return g, y0
+    if not (2.6 < t < 5.4): return g, y0
     if VAR == "fade":
         k = ease_io(prog(t, CUT, 0.7))
         if 0 < k < 1:
             a, _ = _g(CUT - 1 / FPS, split); g = Image.blend(a.convert("RGB"), g.convert("RGB"), k).convert("RGBA")
         return g, y0
-    k = ease_io(prog(t, 2.85, 0.55)) if t < CUT else 1 - ease_io(prog(t, 3.85, 0.6))
+    k = ease_io(prog(t, 2.85, 0.55)) if t < CUT else 1 - ease_io(prog(t, 4.7, 0.6))   # logo held ~1 s longer
     if k > 0:
         g = g.convert("RGB").filter(ImageFilter.GaussianBlur(28 * k)); g = ImageEnhance.Brightness(g).enhance(1 - 0.62 * k).convert("RGBA")
-        lk = ease_io(prog(t, 3.0, 0.4)) * (1 - ease_io(prog(t, 3.9, 0.4)))
+        lk = ease_io(prog(t, 3.0, 0.4)) * (1 - ease_io(prog(t, 4.6, 0.45)))
         if lk > 0: put(g, LOGO, W / 2, 760, lk, "mm")
     return g, y0
 A.girl_frame = girl_frame
@@ -48,9 +48,9 @@ _cmp = M.compose
 def compose(t):
     fr = _cmp(t)
     if T_IN <= t < T_SPLIT:                              # the card over Alena, then gliding to its place in the top half
-        u = ease_io(prog(t, T_UP, T_SPLIT - T_UP)); a_ = K.ease_out(prog(t, T_IN, 0.4))
-        w = round(K.lerp(800, K.CWW, u)); h = round(w * K.CHH / K.CWW); cy = K.lerp(640, K.CT + K.CHH / 2, u)
-        f = fr.convert("RGBA"); S.frame_card(f, K.card_crop(KIT, 1.0), W / 2, cy + (1 - a_) * 16, w, h, a_, 28); fr = f.convert("RGB")
+        u = ease_io(prog(t, T_UP, T_RISE)); a_ = K.ease_out(prog(t, T_IN, 0.25))
+        w = round(K.lerp(900, K.CWW, u)); h = round(w * K.CHH / K.CWW); cy = K.lerp(H + 120, K.CT + K.CHH / 2, u)
+        f = fr.convert("RGBA"); S.frame_card(f, K.card_crop(KIT, 1.0), W / 2, cy, w, h, a_, 28); fr = f.convert("RGB")
     return fr
 M.compose = compose
 
