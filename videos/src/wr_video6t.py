@@ -54,19 +54,40 @@ def compose(t):
     return fr
 M.compose = compose
 
-def preview(out, t1=8.0):
+# ---------------------------------------------------------------- ending (Polina 2026-11-30): logo over a kitchen photo, or dark logo on white
+END = os.environ.get("END", "photo")
+M.end_photo = K.end_photo
+_cmp2 = M.compose
+LOGO_DARK = V.END_LOGO.copy(); _a = LOGO_DARK.getchannel("A"); LOGO_DARK = Image.new("RGBA", LOGO_DARK.size, (28, 26, 23, 255)); LOGO_DARK.putalpha(_a)
+WHITE = Image.new("RGB", (W, H), (250, 248, 244))
+def compose_end(t):
+    FB0 = V.LOGO_T - 0.45
+    if t < FB0: return _cmp2(t)
+    if END != "white":                                   # soft dissolve from the last card into the darkened kitchen photo
+        k = ease_io(prog(t, FB0, 0.7))
+        return _cmp2(t) if k >= 1 else Image.blend(_cmp2(FB0 - 0.001), _cmp2(max(t, V.VID_END)), k)
+    fr = Image.blend(_cmp2(min(t, FB0 - 0.001)), WHITE, ease_io(prog(t, FB0, 0.45))).convert("RGBA")
+    lk = K.ease_out(prog(t, V.LOGO_T, 1.0))
+    if lk > 0:
+        sc = 0.97 + 0.03 * K.ease_out(prog(t, V.LOGO_T, 1.4))
+        lg = LOGO_DARK.resize((round(LOGO_DARK.width * sc), round(LOGO_DARK.height * sc)), Image.LANCZOS)
+        put(fr, lg, (W - lg.width) // 2, (H - lg.height) // 2, lk)
+    return fr.convert("RGB")
+M.compose = compose_end
+
+def preview(out, t1=8.0, t0=0.0):
     import shutil; from multiprocessing import Pool
     d = f"{TMP}/v6t_{VAR}"; shutil.rmtree(d, ignore_errors=True); os.makedirs(d); K.extract()
-    with Pool(os.cpu_count()) as p: p.map(_fr, [(d, i) for i in range(int(t1 * FPS))], chunksize=4)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", d + "/%04d.jpg", "-i", A.SRC, "-map", "0:v", "-map", "1:a",
-                    "-t", str(t1), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True)
+    with Pool(os.cpu_count()) as p: p.map(_fr, [(d, i) for i in range(int(t0 * FPS), int(t1 * FPS))], chunksize=4)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-start_number", str(int(t0 * FPS)), "-i", d + "/%04d.jpg", "-ss", str(t0), "-i", A.SRC, "-map", "0:v", "-map", "1:a",
+                    "-t", str(t1 - t0), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True)
 def _fr(a):
     d, i = a
     if not A.GIRL: K.extract()
     M.compose(i / FPS).convert("RGB").save(f"{d}/{i:04d}.jpg", quality=92)
 
 if __name__ == "__main__":
-    if sys.argv[1] == "preview": preview(sys.argv[2])
+    if sys.argv[1] == "preview": preview(sys.argv[2], *map(float, sys.argv[3:5])) if len(sys.argv) > 3 else preview(sys.argv[2])
     elif sys.argv[1] == "full": K.run(sys.argv[2])
     else:
         K.extract()
