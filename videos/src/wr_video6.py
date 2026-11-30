@@ -117,176 +117,156 @@ layer, done, path_k, badge = P3.layer, P3.done, P3.path_k, P3.badge
 def gpill(s, k_, fr, x, y, anchor="mm", fg=None):
     if k_ > 0: put(fr, pill(s, MF(600, 30), INK + (255,), (fg or GOLD) + (255,), (26, 12)), x, y + (1 - k_) * 10, ease_out(k_), anchor)
 
-# ---------------------------------------------------------------- v2 (Polina 2026-11-30): her face on «Soy Alena», kitchens only from
-# «más elegante», full-screen montage with real motion, cut-outs never move, logo on dark at the end
-A.EDGE[:] = [(0.0, 0), (6.4, 0), (6.55, 2), (8.15, 2), (8.45, 1),          # Alena full screen -> montage of kitchens
-             (11.85, 1), (12.15, 2), (14.0, 2), (14.35, 1),                  # cut 12.28
-             (22.8, 1), (23.1, 2), (35.5, 2), (35.85, 1),                    # cuts 23.2, 33.44: full-screen pictures
+# ---------------------------------------------------------------- v3 (Polina 2026-11-30): every picture is a rounded card with margins,
+# subtitles never on a picture (always on the dark ground under it), each picture matches the words, no location jump in the intro
+A.EDGE[:] = [(0.0, 0), (3.12, 0), (3.3, 2), (3.8, 2), (3.98, 0),       # marina -> logo card on «White Room Group» -> promenade
+             (6.25, 0), (6.45, 2), (8.15, 2), (8.45, 1),                # «más elegante»: kitchens
+             (11.85, 1), (12.15, 2), (14.0, 2), (14.35, 1),            # cut 12.28
+             (22.8, 1), (23.1, 2), (35.5, 2), (35.85, 1),              # cuts 23.2, 33.44
              (41.75, 1), (42.05, 2), (99, 2)]
-FULL_T = [(6.3, 8.5), (22.9, 35.7), (41.9, 99)]          # full-screen designs: not shifted to the middle
-_CT = [0.0]
-_centred = M.centred
-def centred(pf, ye): return pf if any(a <= _CT[0] < b for a, b in FULL_T) else _centred(pf, ye)
-M.centred = centred
-_cmp = M.compose
-def compose(t): _CT[0] = t; return _cmp(t)
-M.compose = compose
-
-# punch-in on the jump cut at 3.4: the cut reads as an edit, not a jump; slow push for life
 _gf = A.girl_frame
-def girl_frame(t, split):
+def girl_frame(t, split):                                 # slow push while she is full screen
     g, y0 = _gf(t, split)
     if split > 0.01: return g, y0
-    z = (1.0 + 0.035 * prog(t, 0, 3.4)) if t < 3.4 else (1.45 + 0.04 * prog(t, 3.4, 3.2))
+    z = 1.0 + 0.04 * prog(t, 0, 3.3) if t < 3.5 else 1.10 + 0.04 * prog(t, 3.8, 2.6)
     cw, ch = W / z, H / z; x0 = (W - cw) / 2; yy0 = 560 - 560 / z
     return g.resize((W, H), Image.LANCZOS, box=(x0, yy0, x0 + cw, yy0 + ch)), y0
 A.girl_frame = girl_frame
+M.end_photo = lambda t: V.GROUND.copy()                   # logo on our dark ground
 
-M.end_photo = lambda t: V.GROUND.copy()                   # logo on our dark ground, no kitchen
-
-# ---------------------------------------------------------------- picture helpers
-_blur = {}
-def fullpic(k, z=1.0, fx=0.5):
-    """full screen: a square of the photo edge to edge, the same photo blurred and darkened behind it"""
-    if k not in _blur:
-        bg = _cover(PH[k], W // 4, H // 4).filter(ImageFilter.GaussianBlur(10)).resize((W, H), Image.LANCZOS)
-        _blur[k] = ImageEnhance.Brightness(bg).enhance(0.45).convert("RGBA")
-    fr = _blur[k].copy()
-    sq = _cover(PH[k], round(W / z) * 1, round(W / z), fx, 0.5).resize((W, W), Image.LANCZOS).convert("RGBA")
-    fr.alpha_composite(sq, (0, 380)); return fr
-def panelpic(k, z=1.0, fx=0.5, fy=0.5, img=None):
-    """split: the photo fills the whole top panel"""
-    im = img if img is not None else PH[k]
-    c = _cover(im, round(W / z), round(V.PANEL_H / z), fx, fy).resize((W, V.PANEL_H), Image.LANCZOS).convert("RGBA")
-    fr = V.GROUND.copy(); fr.alpha_composite(c, (0, 0)); return fr
+CX0, CT, CWW, CHH = 40, 300, W - 80, 600                 # the picture card: 40 px margins, rounded, ends at 900 (panel edge 960)
+OBJ_H, OBJ_CY = 560, 600
+def pcard(fr, img, z=1.0, fx=0.5, fy=0.5, k=1.0):
+    if k <= 0: return
+    c = _cover(img, round(CWW / z), round(CHH / z), fx, fy).resize((CWW, CHH), Image.LANCZOS)
+    S.frame_card(fr, c, W / 2, CT + CHH / 2, CWW, CHH, k, 28)
+def montage(fr, t, items, z0=1.10, z1=1.0, d=0.35, fy=0.5):
+    cur = max([i for i, (t0, _) in enumerate(items) if t >= t0] or [0]); t0, k = items[cur]
+    pcard(fr, PH[k], lerp(z0, z1, ease_out(prog(t, t0, d))) + 0.02 * prog(t, t0 + d, 2.0), 0.5, fy)
 CLIP = sorted(glob.glob(TMP + "/clipA_*.jpg"))
 def clip_frame(t_src):
     im = Image.open(CLIP[min(len(CLIP) - 1, int(t_src * 25))]).convert("RGB")
-    im = ImageEnhance.Color(im).enhance(1.08); im = ImageEnhance.Contrast(im).enhance(1.08)
-    return ImageEnhance.Brightness(im).enhance(0.92)
+    im = ImageEnhance.Color(im).enhance(1.08); im = ImageEnhance.Contrast(im).enhance(1.08); return ImageEnhance.Brightness(im).enhance(0.92)
+OPEN = sorted(glob.glob(TMP + "/opencut/o_*.png"))         # Polina's opening video, cut out frame by frame (24 fps, 97 frames)
+_oc = {}
+def open_frame(i):
+    i = int(clamp(i, 0, len(OPEN) - 1))
+    if i not in _oc: _oc[i] = Image.open(OPEN[i]).convert("RGBA")
+    return _oc[i]
+FRONT = {k: Image.open(RK + f"fr_{k}.png").convert("RGBA") for k in ("gris", "grafito", "cobre")}
 
-def place(fr, im, k, h=520, cy=None, bright=1.0):
-    """a cut-out kitchen standing still on the dark ground (fade only, no slide, no zoom)"""
+def place(fr, im, k=1.0, h=OBJ_H, cy=OBJ_CY):
+    """a cut-out kitchen standing still on the dark ground (fade only)"""
     if k <= 0: return None
-    cy = OBJ_CY if cy is None else cy
     w = h * im.width / im.height
-    if w > 880: w = 880; h = w * im.height / im.width
+    if w > CWW - 40: w = CWW - 40; h = w * im.height / im.width
     o = im.resize((round(w), round(h)), Image.LANCZOS)
-    if bright != 1.0:
-        al = o.getchannel("A"); o = ImageEnhance.Brightness(o.convert("RGB")).enhance(bright).convert("RGBA"); o.putalpha(al)
     gl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(gl); by = cy + h / 2
-    d.ellipse([W / 2 - w * 0.55, by - 26, W / 2 + w * 0.55, by + 30], fill=GOLD + (int(70 * k * min(1, bright)),))
-    fr.alpha_composite(gl.filter(ImageFilter.GaussianBlur(26)))
+    d.ellipse([W / 2 - w * 0.5, by - 22, W / 2 + w * 0.5, by + 26], fill=GOLD + (int(60 * k),))
+    fr.alpha_composite(gl.filter(ImageFilter.GaussianBlur(24)))
     x0, y0 = round(W / 2 - w / 2), round(cy - h / 2); put(fr, o, x0, y0, k)
     return (x0, y0, w, h)
-def brackets(d, box, k, pad=28, ln=60):
+def brackets(d, box, k, pad=24, ln=56):
     x0, y0, w, h = box; x0 -= pad; y0 -= pad; x1 = x0 + w + 2 * pad; y1 = y0 + h + 2 * pad; L_ = ln * k
     for (cx, cy, sx, sy) in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
         hair(d, [(cx + sx * L_, cy), (cx, cy), (cx, cy + sy * L_)], GOLD, k, 3)
 
-def montage(t, items, z0=1.10, z1=1.0, d=0.35):
-    """hard cuts; each picture lands with a quick zoom-out (punch)"""
-    cur = max([i for i, (t0, _) in enumerate(items) if t >= t0] or [0]); t0, k = items[cur]
-    z = lerp(z0, z1, ease_out(prog(t, t0, d))) - 0.02 * prog(t, t0 + d, 2.0)
-    return fullpic(k, z)
+# ---------------------------------------------------------------- scenes (each one = what she is saying)
+def sc_alena(t): return V.GROUND.copy()
 
-# ---------------------------------------------------------------- scenes
-def sc_alena(t): return V.GROUND.copy()                  # 0 - 6.55: Alena full screen (hook + intro, her face)
+def sc_logo(t):                                          # 3.3 - 3.98 «de White Room Group»: our logo between the two locations
+    fr = V.GROUND.copy(); lg = V.END_LOGO.resize((480, round(480 * V.END_LOGO.height / V.END_LOGO.width)), Image.LANCZOS)
+    k = ease_out(prog(t, 3.25, 0.25))
+    if lg is not None: put(fr, lg, W / 2, CT + CHH / 2, k, "mm")
+    else: put(fr, text("WHITEROOM GROUP", MF(500, 64), CREAM + (255,), 8), W / 2, CT + CHH / 2, k, "mm")
+    return fr
 
-def sc_elegant(t):                                       # 6.55 - 8.45 «más elegante que vas a ver»: kitchens, hard cuts
-    return montage(t, [(6.4, "light"), (6.95, "tv"), (7.5, "wide"), (8.0, "e")])
+def sc_elegant(t):                                       # 6.45 - 8.45 «la cocina exterior más elegante que vas a ver»
+    fr = V.GROUND.copy(); montage(fr, t, [(6.3, "light"), (T("elegante") - 0.05, "tv"), (T("vas") - 0.05, "wide"), (T("ver") - 0.02, "e")])
+    return fr
 
-def sc_sculpt(t):                                        # 8.45 - 12.5 «por fuera, una escultura de acero… nadie diría…»
+def sc_sculpt(t):                                        # 8.45 - 12.5 «por fuera, una escultura de acero. Nadie diría…»
     fr = V.GROUND.copy()
     V.label_swap(fr, [(8.45, "Por fuera"), (T("Nadie") - 0.1, "¿Una cocina?")], t)
-    box = place(fr, CU["closed"], prog(t, 8.3, 0.4))
+    box = place(fr, open_frame(0), prog(t, 8.3, 0.4), 500)
     if not box: return fr
     lay, d = layer(); brackets(d, box, ease_io(prog(t, T("escultura") - 0.1, 0.6))); done(fr, lay)
-    yb = box[1] + box[3] + 52
+    yb = box[1] + box[3] + 48
     gpill("Escultura de acero", prog(t, T("escultura") - 0.05, 0.4) * (1 - prog(t, T("Nadie") - 0.2, 0.2)), fr, W / 2, yb)
     gpill("Nadie diría que es una cocina", prog(t, T("Nadie"), 0.4), fr, W / 2, yb, fg=CREAM)
     return fr
 
-MARK = [("Parrilla", "Parrilla", (0.525, 0.56)), ("Inducción", "inducción", (0.80, 0.615)), ("Fregadero", "fregadero", (0.27, 0.585)),
-        ("Nevera", "nevera", (0.80, 0.78)), ("Campana", "campana", (0.59, 0.37))]
-CLIP_T = (T("enciende") - 0.15, T("Parrilla") - 0.12)     # real footage: light on, a full kitchen appears
-def sc_open(t):                                          # 12.5 - 22.8 the lid rises into a roof -> light -> the full kitchen
-    if CLIP_T[0] <= t < CLIP_T[1]:
-        fr = panelpic(None, 1.0 + 0.03 * prog(t, CLIP_T[0], 3.5), 0.5, 0.42, img=clip_frame(17.0 + (t - CLIP_T[0]) * 0.9))
-        V.label_swap(fr, [(CLIP_T[0], "Se enciende la luz"), (T("aparece") - 0.1, "Cocina completa")], t); return fr
-    fr = V.GROUND.copy(); tl = T("tapa") - 0.1
-    if t < CLIP_T[0]:
-        V.label_swap(fr, [(12.0, "¿Una cocina?"), (T("Hasta") - 0.1, "Hasta que la abres"), (T("techo") - 0.2, "La tapa se convierte en techo")], t)
-    else: V.label_swap(fr, [(CLIP_T[1], "Cocina completa")], t)
-    ko = 1.0 if t >= CLIP_T[1] else ease_io(prog(t, tl + 0.2, 0.9))
-    if ko < 1: place(fr, CU["closed"], 1 - ko)
-    box = place(fr, CU["open"], ko) if ko > 0 else None
-    lay, d = layer()
-    if t < CLIP_T[0]:                                     # the lid swinging up: two gold arcs from the hinges
-        ka = ease_io(prog(t, tl, 1.2)); a_ = prog(t, tl, 0.3) * (1 - prog(t, CLIP_T[0] - 0.4, 0.4))
-        for sx in (-1, 1):
-            pv = (W / 2 + sx * 300, OBJ_CY - OBJ_H / 2 + 60); R = 160; sw = 90 * ka
-            st, en = (180, 180 + sw) if sx < 0 else (360 - sw, 360)
-            if a_ > 0 and sw > 1: d.arc([(pv[0] - R) * SS, (pv[1] - R) * SS, (pv[0] + R) * SS, (pv[1] + R) * SS], st, en, fill=GOLD + (int(230 * a_),), width=3 * SS)
-    marks = []
-    if box and t >= CLIP_T[1] - 0.1:                      # equipment: a gold dot + label on each item as it is said
-        x0, y0, w, h = box
-        for i, (name, word, (fx, fy)) in enumerate(MARK):
-            k = ease_out(prog(t, T(word) - 0.05, 0.3)) * (1 - ease_io(prog(t, 22.6, 0.25)))
-            if k <= 0: continue
-            px, py = x0 + w * fx, y0 + h * fy; marks.append((name, fx, px, py, k))
-            r = 9; d.ellipse([(px - r) * SS, (py - r) * SS, (px + r) * SS, (py + r) * SS], fill=GOLD + (int(255 * k),), outline=INK + (255,), width=2 * SS)
-            rr = 18 + 4 * math.sin(t * 5 + i); d.ellipse([(px - rr) * SS, (py - rr) * SS, (px + rr) * SS, (py + rr) * SS], outline=GOLD + (int(150 * k),), width=2 * SS)
+T_OPEN = T("tapa") - 0.35                                 # the lid starts on «la tapa se eleva…», lights at the end ≈ «se enciende la luz»
+T_CLIP = T("aparece") - 0.1                               # «y aparece una cocina completa»: real footage
+T_MARK = T("Parrilla") - 0.15
+def sc_open(t):                                          # 12.5 - 19.9 «hasta que la abres: la tapa se eleva … se enciende la luz»
+    fr = V.GROUND.copy()
+    V.label_swap(fr, [(12.0, "¿Una cocina?"), (T("Hasta") - 0.1, "Hasta que la abres"), (T("techo") - 0.2, "La tapa se convierte en techo"),
+                      (T("enciende") - 0.1, "Se enciende la luz")], t)
+    place(fr, open_frame((t - T_OPEN) * 24), 1.0, 500)
+    return fr
+def sc_full(t):                                          # «y aparece una cocina completa»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(T_CLIP, "Cocina completa")], t)
+    pcard(fr, clip_frame(17.2 + (t - T_CLIP) * 0.9), 1.0 + 0.03 * prog(t, T_CLIP, 2.5), 0.5, 0.5)
+    return fr
+MARK = [("Parrilla", "Parrilla", (0.575, 0.66)), ("Inducción", "inducción", (0.733, 0.645)), ("Fregadero", "fregadero", (0.283, 0.64)),
+        ("Nevera", "nevera", (0.393, 0.81)), ("Campana", "campana", (0.64, 0.37))]
+def sc_marks(t):                                         # «parrilla, inducción, fregadero, nevera y campana»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(T_MARK, "Todo incluido")], t)
+    box = place(fr, FRONT["gris"], 1.0, 560)
+    x0, y0, w, h = box; lay, d = layer(); marks = []
+    for i, (name, word, (fx, fy)) in enumerate(MARK):
+        k = ease_out(prog(t, T(word) - 0.05, 0.3))
+        if k <= 0: continue
+        px, py = x0 + w * fx, y0 + h * fy; marks.append((name, fx, px, py, k))
+        r = 9; d.ellipse([(px - r) * SS, (py - r) * SS, (px + r) * SS, (py + r) * SS], fill=GOLD + (int(255 * k),), outline=INK + (255,), width=2 * SS)
+        rr = 18 + 4 * math.sin(t * 5 + i); d.ellipse([(px - rr) * SS, (py - rr) * SS, (px + rr) * SS, (py + rr) * SS], outline=GOLD + (int(150 * k),), width=2 * SS)
     done(fr, lay)
     for name, fx, px, py, k in marks:
         pl = pill(name, MF(600, 24), INK + (255,), GOLD + (255,), (16, 8))
-        put(fr, pl, px + (-26 - pl.width if fx < 0.35 else 26), py - pl.height / 2, k)
+        put(fr, pl, px + (-26 - pl.width if fx < 0.45 else 26), py - pl.height / 2, k)
     return fr
 
-def sc_secret(t):                                        # 23.1 - 26.35 «es como si tu jardín guardara un secreto»
-    return fullpic("e", 1.12 - 0.08 * ease_io(prog(t, 23.0, 3.4)))
+def sc_secret(t):                                        # «es como si tu jardín guardara un secreto»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(23.8, "Tu jardín guarda un secreto")], t)
+    pcard(fr, PH["e"], 1.10 - 0.08 * ease_io(prog(t, 23.8, 2.6)), 0.5, 0.55); return fr
 
-def sc_night(t):                                         # 26.35 - 30.2 al aire libre, con los tuyos, hasta que cae la noche
-    fr = fullpic("dark", 1.0 + 0.07 * prog(t, 26.3, 4.0), 0.45)
-    nk = 0.8 * ease_io(prog(t, T("noche") - 0.5, 1.3))
-    if nk > 0: fr = night(fr, nk)
-    gpill("Con los tuyos", prog(t, T("tuyos") - 0.1, 0.35), fr, W / 2, 380 + W + 60, fg=CREAM)
+def sc_night(t):                                         # «cocinas al aire libre, con los tuyos, hasta que cae la noche»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(26.3, "Al aire libre"), (T("tuyos") - 0.2, "Con los tuyos"), (T("noche") - 0.4, "Hasta que cae la noche")], t)
+    im = PH["dark"]; nk = 0.8 * ease_io(prog(t, T("noche") - 0.5, 1.3))
+    if nk > 0: im = night(im, nk).convert("RGB")
+    pcard(fr, im, 1.0 + 0.07 * prog(t, 26.3, 4.0), 0.45, 0.55); return fr
+
+T_CLOSE = T("cierras") - 0.1
+def sc_close(t):                                         # «y cuando terminas, la cierras y el secreto vuelve a esconderse»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(30.25, "Y cuando terminas"), (T_CLOSE, "La cierras"), (T("secreto", 31) - 0.1, "El secreto vuelve a esconderse")], t)
+    place(fr, open_frame(len(OPEN) - 1 - (t - T_CLOSE) * 24 * 1.6), 1.0, 500); return fr
+
+def sc_models(t):                                        # «cinco modelos»
+    fr = V.GROUND.copy(); V.label_swap(fr, [(34.25, "Cinco modelos")], t); tc = T("Cinco") - 0.08
+    montage(fr, t, [(34.2, "light"), (tc + 0.26, "dark"), (tc + 0.52, "wide"), (tc + 0.78, "tv"), (tc + 1.04, "e")], 1.06, 1.0, 0.2)
     return fr
 
-def sc_close(t):                                         # 30.2 - 34.4 la cierras y el secreto vuelve a esconderse
-    fr = V.GROUND.copy(); kc = ease_io(prog(t, T("cierras"), 1.0))
-    if kc < 1: place(fr, CU["open"], 1 - kc, 720, 860, 0.9)
-    if kc > 0: place(fr, CU["closed"], kc, 600, 860, 0.9)
-    return fr
-
-def sc_models(t):                                        # 34.4 - 35.85 «cinco modelos»: five kitchens, fast
-    tc = T("Cinco") - 0.08
-    fr = montage(t, [(34.2, "light"), (tc + 0.28, "dark"), (tc + 0.56, "wide"), (tc + 0.84, "tv"), (tc + 1.12, "e")], 1.06, 1.0, 0.22)
-    kn = ease_out(prog(t, tc, 0.3))
-    n = text("5", MF(300, 220), (255, 255, 255, 255), -4); u = text("modelos", MF(500, 60), (255, 255, 255, 255))
-    wt = n.width + 18 + u.width; x = W / 2 - wt / 2; y = 150
-    put(fr, n, x, y, kn); put(fr, u, x + n.width + 18, y + n.height - u.height - 30, kn)
-    return fr
-
-FIN = [("gris", "light", "Gris claro"), ("grafito", "dark", "Grafito"), ("cobre", None, "Cobre")]
-def sc_finish(t):                                        # 35.85 - 37.85 three finishes, a hard cut on each word
+FIN = [("gris", "gris", "Gris claro"), ("grafito", "grafito", "Grafito"), ("cobre", "cobre", "Cobre")]
+def sc_finish(t):                                        # «en gris claro, grafito o cobre»: the same kitchen changes colour in place
+    fr = V.GROUND.copy()
     cur = max([i for i, (w, _, _) in enumerate(FIN) if t >= T(w, 35) - 0.08] or [0]); w, k, name = FIN[cur]
-    if k: fr = panelpic(k, 1.04 - 0.04 * ease_out(prog(t, T(w, 35) - 0.08, 0.3)))
-    else: fr = V.GROUND.copy(); place(fr, CU["open2"], 1.0, 560, V.PANEL_H / 2)
-    put(fr, pill(name, MF(600, 30), INK + (255,), GOLD + (255,), (26, 12)), W / 2, V.PANEL_H - 70, 1.0, "mm")
+    V.label_swap(fr, [(35.8, "Tres acabados")], t)
+    box = place(fr, FRONT[k], 1.0, 560)
+    gpill(name, 1.0, fr, W / 2, box[1] + box[3] + 40)
     return fr
 
-def sc_imagine(t):                                       # 37.85 - 42.05 ¿te imaginas…? escribe «COCINA»…
-    if t < T("Escribe") - 0.1: return panelpic("tv", 1.0 + 0.06 * prog(t, 37.8, 2.4))
-    return panelpic("wide", 1.0 + 0.05 * prog(t, T("Escribe") - 0.1, 3.0))
+def sc_imagine(t):                                       # «¿te imaginas cocinando así en tu jardín? Escribe «COCINA»…»
+    fr = V.GROUND.copy()
+    if t < T("Escribe") - 0.1: pcard(fr, PH["tv"], 1.0 + 0.06 * prog(t, 37.8, 2.4))
+    else: pcard(fr, PH["wide"], 1.0 + 0.05 * prog(t, T("Escribe") - 0.1, 4.0))
+    return fr
 
-def sc_end(t):                                           # 42.05 - end: the picture full screen, subtitles only
-    return fullpic("wide", 1.0 + 0.04 * prog(t, 41.9, 2.4))
-
-V.XF = 0.001                                              # our cuts are hard; transitions come from the layout moves
-V.SCENES[:] = [(0.0, 6.4, sc_alena), (6.4, 8.45, sc_elegant), (8.45, 12.5, sc_sculpt), (12.5, 23.0, sc_open), (23.0, 26.35, sc_secret),
-               (26.35, 30.2, sc_night), (30.2, 34.25, sc_close), (34.25, 35.85, sc_models), (35.85, T("imaginas") - 0.3, sc_finish),
-               (T("imaginas") - 0.3, 42.0, sc_imagine), (42.0, 99, sc_end)]
+V.XF = 0.001
+V.SCENES[:] = [(0.0, 3.25, sc_alena), (3.25, 3.98, sc_logo), (3.98, 6.3, sc_alena), (6.3, 8.45, sc_elegant), (8.45, 12.4, sc_sculpt),
+               (12.4, T_CLIP, sc_open), (T_CLIP, T_MARK, sc_full), (T_MARK, 23.8, sc_marks), (23.8, 26.3, sc_secret),
+               (26.3, 30.2, sc_night), (30.2, 34.25, sc_close), (34.25, 35.8, sc_models), (35.8, T("imaginas") - 0.3, sc_finish),
+               (T("imaginas") - 0.3, 99, sc_imagine)]
 
 # ---------------------------------------------------------------- sound
 def make_sfx(path):
@@ -294,7 +274,6 @@ def make_sfx(path):
     def add(t, snd, g):
         i = max(0, int(t * SR)); seg = snd * L.db(g); total[i:i + len(seg)] += seg[:len(total) - i]
     for w in ("Parrilla", "inducción", "fregadero", "nevera", "campana"): add(T(w), L.sfx_pop(1100, 650, 0.12), -21)
-    for tt in (6.4, 6.95, 7.5, 8.0): add(tt, L.sfx_tick(), -22)
     add(T("Cinco") - 0.08, L.sfx_pop(1200, 700, 0.12), -19)
     add(LOGO_T, L.sfx_boom(), -12); add(LOGO_T + 0.05, L.sfx_shimmer(), -24)
     with wave.open(path, "wb") as f:
