@@ -8,8 +8,10 @@ from wr_video6 import A, V, M, S, W, H, FPS, TMP, prog, ease_io, put
 VAR = os.environ.get("VAR", "blur")
 CUT = 3.4
 A.EDGE[:5] = [(0.0, 0), (3.12, 0)]                       # no panel over her at the cut
-i = A.EDGE.index((6.25, 0)); A.EDGE[i:i + 2] = [(6.55, 0), (6.57, 2)]   # 6 s: she dissolves into the dark ground, then the switch is invisible
-T_OUT = 5.95
+# v6 (Polina): calm intro. On «la cocina exterior» the kitchen card appears over her, then glides up into the top half (split)
+T_IN = K.T("cocina") - 0.1; T_UP = T_IN + 0.55; T_SPLIT = T_UP + 0.75
+i = A.EDGE.index((6.25, 0)); j = A.EDGE.index((8.45, 1)); A.EDGE[i:j + 1] = [(T_UP, 0), (T_SPLIT, 1)]
+T_OUT = 1e9
 V.SCENES[:3] = [(0.0, 6.3, K.sc_alena)]
 _g = A.girl_frame
 LOGO = V.END_LOGO.resize((520, round(520 * V.END_LOGO.height / V.END_LOGO.width)), Image.LANCZOS)
@@ -34,20 +36,23 @@ def girl_frame(t, split):
     return g, y0
 A.girl_frame = girl_frame
 
-_ds, _se = M.L.draw_subs, M.screen_edge
-def draw_subs(layer, t):                                 # subtitles glide down to the cover position instead of jumping at 6.57
-    if 6.0 <= t <= 7.0:
-        M.screen_edge = lambda tt: H * ease_io(prog(tt, 6.15, 0.75))
-        try: return _ds(layer, t)
-        finally: M.screen_edge = _se
-    return _ds(layer, t)
-M.L.draw_subs = draw_subs
-_sc = K.sc_elegant
-def sc_elegant(t):                                       # first kitchen fades in softly, slight settle
-    fr = V.GROUND.copy(); k = ease_io(prog(t, 6.6, 0.6))
-    K.xcard(fr, t, [(6.3, "light"), (K.T("vas") - 0.25, "wide")])
-    return Image.blend(V.GROUND.convert("RGBA"), fr.convert("RGBA"), k) if k < 1 else fr
-V.SCENES[:] = [(a, b, sc_elegant if f is K.sc_elegant else f) for a, b, f in V.SCENES]
+KIT = K.PH["light"]
+def sc_elegant(t):                                       # one kitchen, slow zoom, no cuts («…la cocina exterior más elegante que vas a ver»)
+    fr = V.GROUND.copy()
+    if t >= T_SPLIT: K.pcard(fr, KIT, 1.0 + 0.04 * prog(t, T_SPLIT, 2.5))
+    return fr
+V.SCENES[:] = [(a, b, f) for a, b, f in V.SCENES if f is not K.sc_elegant]
+k0 = [n for n, (a, b, f) in enumerate(V.SCENES) if f is K.sc_sculpt][0]
+V.SCENES[k0 - 1] = (V.SCENES[k0 - 1][0], T_IN, K.sc_alena); V.SCENES.insert(k0, (T_IN, 8.45, sc_elegant))
+_cmp = M.compose
+def compose(t):
+    fr = _cmp(t)
+    if T_IN <= t < T_SPLIT:                              # the card over Alena, then gliding to its place in the top half
+        u = ease_io(prog(t, T_UP, T_SPLIT - T_UP)); a_ = K.ease_out(prog(t, T_IN, 0.4))
+        w = round(K.lerp(800, K.CWW, u)); h = round(w * K.CHH / K.CWW); cy = K.lerp(640, K.CT + K.CHH / 2, u)
+        f = fr.convert("RGBA"); S.frame_card(f, K.card_crop(KIT, 1.0), W / 2, cy + (1 - a_) * 16, w, h, a_, 28); fr = f.convert("RGB")
+    return fr
+M.compose = compose
 
 def preview(out, t1=8.0):
     import shutil; from multiprocessing import Pool
