@@ -39,7 +39,7 @@ def _flat():
 V.GROUND = S.GROUND = _flat()
 _y = np.arange(H, dtype=np.float32)
 P3.GRAD0 = P3._g(np.clip((300 - _y) / 300, 0, 1) * 0.35 + np.clip((_y - 1300) / 620, 0, 1) ** 1.2 * 0.45)
-P3.BAND = P3._g(np.where(_y < 1110, 0.62, 0.62 * np.clip(1 - (_y - 1110) / 110, 0, 1) ** 1.5) * (_y >= 940))
+_u = np.clip((_y - 1030) / 330, 0, 1); P3.BAND = P3._g(0.55 * (1 - _u * _u * (3 - 2 * _u)) * (_y >= 940))   # soft shade under the seam (Polina: the hard band looked odd)
 M.GRAD_F = M._grad_f()
 
 # ---------------------------------------------------------------- source, timing, layout
