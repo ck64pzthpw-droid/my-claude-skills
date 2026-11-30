@@ -8,12 +8,19 @@ from wr_video6 import A, V, M, S, W, H, FPS, TMP, prog, ease_io, put
 VAR = os.environ.get("VAR", "blur")
 CUT = 3.4
 A.EDGE[:5] = [(0.0, 0), (3.12, 0)]                       # no panel over her at the cut
+i = A.EDGE.index((6.25, 0)); A.EDGE[i:i + 2] = [(6.55, 0), (6.57, 2)]   # 6 s: she dissolves into the dark ground, then the switch is invisible
+T_OUT = 5.95
 V.SCENES[:3] = [(0.0, 6.3, K.sc_alena)]
 _g = A.girl_frame
 LOGO = V.END_LOGO.resize((520, round(520 * V.END_LOGO.height / V.END_LOGO.width)), Image.LANCZOS)
 def girl_frame(t, split):
     g, y0 = _g(t, split)
-    if split > 0.01 or not (2.6 < t < 4.6): return g, y0
+    if split > 0.01: return g, y0
+    if T_OUT <= t:                                       # blur + fade to our ground before the kitchens
+        k = ease_io(prog(t, T_OUT, 0.6))
+        g = g.convert("RGB").filter(ImageFilter.GaussianBlur(28 * k))
+        return Image.blend(g, Image.new("RGB", g.size, K.INK), k).convert("RGBA"), y0
+    if not (2.6 < t < 4.6): return g, y0
     if VAR == "fade":
         k = ease_io(prog(t, CUT, 0.7))
         if 0 < k < 1:
@@ -26,6 +33,21 @@ def girl_frame(t, split):
         if lk > 0: put(g, LOGO, W / 2, 760, lk, "mm")
     return g, y0
 A.girl_frame = girl_frame
+
+_ds, _se = M.L.draw_subs, M.screen_edge
+def draw_subs(layer, t):                                 # subtitles glide down to the cover position instead of jumping at 6.57
+    if 6.0 <= t <= 7.0:
+        M.screen_edge = lambda tt: H * ease_io(prog(tt, 6.15, 0.75))
+        try: return _ds(layer, t)
+        finally: M.screen_edge = _se
+    return _ds(layer, t)
+M.L.draw_subs = draw_subs
+_sc = K.sc_elegant
+def sc_elegant(t):                                       # first kitchen fades in softly, slight settle
+    fr = V.GROUND.copy(); k = ease_io(prog(t, 6.6, 0.6))
+    K.xcard(fr, t, [(6.3, "light"), (K.T("vas") - 0.25, "wide")])
+    return Image.blend(V.GROUND.convert("RGBA"), fr.convert("RGBA"), k) if k < 1 else fr
+V.SCENES[:] = [(a, b, sc_elegant if f is K.sc_elegant else f) for a, b, f in V.SCENES]
 
 def preview(out, t1=8.0):
     import shutil; from multiprocessing import Pool
