@@ -119,7 +119,7 @@ def gpill(s, k_, fr, x, y, anchor="mm", fg=None):
 
 # ---------------------------------------------------------------- v3 (Polina 2026-11-30): every picture is a rounded card with margins,
 # subtitles never on a picture (always on the dark ground under it), each picture matches the words, no location jump in the intro
-A.EDGE[:] = [(0.0, 0), (3.12, 0), (3.3, 2), (3.8, 2), (3.98, 0),       # marina -> logo card on «White Room Group» -> promenade
+A.EDGE[:] = [(0.0, 0), (2.9, 0), (3.36, 2), (4.5, 2), (4.95, 0),       # marina -> logo card on «White Room Group» -> promenade
              (6.25, 0), (6.45, 2), (8.15, 2), (8.45, 1),                # «más elegante»: kitchens
              (11.85, 1), (12.15, 2), (14.0, 2), (14.35, 1),            # cut 12.28
              (22.8, 1), (23.1, 2), (35.5, 2), (35.85, 1),              # cuts 23.2, 33.44
@@ -128,7 +128,7 @@ _gf = A.girl_frame
 def girl_frame(t, split):                                 # slow push while she is full screen
     g, y0 = _gf(t, split)
     if split > 0.01: return g, y0
-    z = 1.0 + 0.04 * prog(t, 0, 3.3) if t < 3.5 else 1.10 + 0.04 * prog(t, 3.8, 2.6)
+    z = 1.0 + 0.04 * prog(t, 0, 3.3) if t < 3.5 else 1.10 + 0.04 * prog(t, 4.5, 2.0)
     cw, ch = W / z, H / z; x0 = (W - cw) / 2; yy0 = 560 - 560 / z
     return g.resize((W, H), Image.LANCZOS, box=(x0, yy0, x0 + cw, yy0 + ch)), y0
 A.girl_frame = girl_frame
@@ -138,12 +138,26 @@ CX0, CT, CWW, CHH = 40, 300, W - 80, 600                 # the picture card: 40 
 OBJ_H, OBJ_CY = 560, 600
 def pcard(fr, img, z=1.0, fx=0.5, fy=0.5, k=1.0):
     if k <= 0: return
-    c = _cover(img, round(CWW / z), round(CHH / z), fx, fy).resize((CWW, CHH), Image.LANCZOS)
+    c = card_crop(img, z, fx, fy)
     S.frame_card(fr, c, W / 2, CT + CHH / 2, CWW, CHH, k, 28)
+def card_crop(img, z=1.0, fx=0.5, fy=0.5):
+    """float crop box -> the picture zooms smoothly, no integer steps"""
+    s = max(CWW / img.width, CHH / img.height) * z; bw, bh = CWW / s, CHH / s
+    x = (img.width - bw) * fx; y = (img.height - bh) * fy
+    return img.convert("RGB").resize((CWW, CHH), Image.LANCZOS, box=(x, y, x + bw, y + bh))
+def xcard(fr, t, items, zs=0.035, xf=0.45, fy=0.5):
+    """even, calm sequence: each picture slowly zooms, soft crossfade into the next"""
+    for i, (t0, k) in enumerate(items):
+        t1 = items[i + 1][0] if i + 1 < len(items) else 1e9
+        if t < t0 or t >= t1 + xf: continue
+        a = 1.0 if i == 0 else ease_io(prog(t, t0, xf))
+        im = PH[k] if isinstance(k, str) else k
+        c = card_crop(im, 1.0 + zs * prog(t, t0, 2.5), 0.5, fy)
+        S.frame_card(fr, c, W / 2, CT + CHH / 2, CWW, CHH, a, 28)
 def montage(fr, t, items, z0=1.10, z1=1.0, d=0.35, fy=0.5):
     cur = max([i for i, (t0, _) in enumerate(items) if t >= t0] or [0]); t0, k = items[cur]
     pcard(fr, PH[k], lerp(z0, z1, ease_out(prog(t, t0, d))) + 0.02 * prog(t, t0 + d, 2.0), 0.5, fy)
-CLIP = sorted(glob.glob(TMP + "/clipA_*.jpg"))
+CLIP = sorted(glob.glob(TMP + "/clipB_*.jpg"))              # factory hall: a row of lit kitchens
 def clip_frame(t_src):
     im = Image.open(CLIP[min(len(CLIP) - 1, int(t_src * 25))]).convert("RGB")
     im = ImageEnhance.Color(im).enhance(1.08); im = ImageEnhance.Contrast(im).enhance(1.08); return ImageEnhance.Brightness(im).enhance(0.92)
@@ -176,13 +190,13 @@ def sc_alena(t): return V.GROUND.copy()
 
 def sc_logo(t):                                          # 3.3 - 3.98 «de White Room Group»: our logo between the two locations
     fr = V.GROUND.copy(); lg = V.END_LOGO.resize((480, round(480 * V.END_LOGO.height / V.END_LOGO.width)), Image.LANCZOS)
-    k = ease_out(prog(t, 3.25, 0.25))
+    k = ease_io(prog(t, 3.2, 0.4)) * (1 - ease_io(prog(t, 4.3, 0.4))); lg = lg.resize((round(lg.width * (0.96 + 0.04 * prog(t, 3.2, 1.6))), round(lg.height * (0.96 + 0.04 * prog(t, 3.2, 1.6)))), Image.LANCZOS)
     if lg is not None: put(fr, lg, W / 2, CT + CHH / 2, k, "mm")
     else: put(fr, text("WHITEROOM GROUP", MF(500, 64), CREAM + (255,), 8), W / 2, CT + CHH / 2, k, "mm")
     return fr
 
 def sc_elegant(t):                                       # 6.45 - 8.45 «la cocina exterior más elegante que vas a ver»
-    fr = V.GROUND.copy(); montage(fr, t, [(6.3, "light"), (T("elegante") - 0.05, "tv"), (T("vas") - 0.05, "wide"), (T("ver") - 0.02, "e")])
+    fr = V.GROUND.copy(); xcard(fr, t, [(6.3, "light"), (T("vas") - 0.25, "wide")])
     return fr
 
 def sc_sculpt(t):                                        # 8.45 - 12.5 «por fuera, una escultura de acero. Nadie diría…»
@@ -207,7 +221,7 @@ def sc_open(t):                                          # 12.5 - 19.9 «hasta q
     return fr
 def sc_full(t):                                          # «y aparece una cocina completa»
     fr = V.GROUND.copy(); V.label_swap(fr, [(T_CLIP, "Cocina completa")], t)
-    pcard(fr, clip_frame(17.2 + (t - T_CLIP) * 0.9), 1.0 + 0.03 * prog(t, T_CLIP, 2.5), 0.5, 0.5)
+    pcard(fr, clip_frame(2.6 + (t - T_CLIP) * 0.9), 1.0, 0.5, 0.42)
     return fr
 MARK = [("Parrilla", "Parrilla", (0.575, 0.66)), ("Inducción", "inducción", (0.733, 0.645)), ("Fregadero", "fregadero", (0.283, 0.64)),
         ("Nevera", "nevera", (0.393, 0.81)), ("Campana", "campana", (0.64, 0.37))]
@@ -244,16 +258,27 @@ def sc_close(t):                                         # «y cuando terminas, 
 
 def sc_models(t):                                        # «cinco modelos»
     fr = V.GROUND.copy(); V.label_swap(fr, [(34.25, "Cinco modelos")], t); tc = T("Cinco") - 0.08
-    montage(fr, t, [(34.2, "light"), (tc + 0.26, "dark"), (tc + 0.52, "wide"), (tc + 0.78, "tv"), (tc + 1.04, "e")], 1.06, 1.0, 0.2)
+    g = 16; tw = (CWW - 2 * g) // 3; th = (CHH - g) // 2
+    pos = [(0, 0), (1, 0), (2, 0), (0.5, 1), (1.5, 1)]
+    for i, (k, (cx, ry)) in enumerate(zip(("light", "tv", "wide", "e", "dark"), pos)):
+        a = ease_out(prog(t, tc + 0.18 * i, 0.35))
+        if a <= 0: continue
+        tile = _cover(PH[k], round(tw), round(th), 0.5, 0.55)
+        x = CX0 + cx * (tw + g) + tw / 2; y = CT + ry * (th + g) + th / 2 + (1 - a) * 14
+        S.frame_card(fr, tile, x, y, tw, th, a, 20)
     return fr
 
 FIN = [("gris", "gris", "Gris claro"), ("grafito", "grafito", "Grafito"), ("cobre", "cobre", "Cobre")]
 def sc_finish(t):                                        # «en gris claro, grafito o cobre»: the same kitchen changes colour in place
     fr = V.GROUND.copy()
-    cur = max([i for i, (w, _, _) in enumerate(FIN) if t >= T(w, 35) - 0.08] or [0]); w, k, name = FIN[cur]
+    ts = [T(w, 35) - 0.1 for w, _, _ in FIN]
     V.label_swap(fr, [(35.8, "Tres acabados")], t)
-    box = place(fr, FRONT[k], 1.0, 560)
-    gpill(name, 1.0, fr, W / 2, box[1] + box[3] + 40)
+    cur = max([i for i in range(3) if t >= ts[i]] or [0])
+    place(fr, FRONT[FIN[cur - 1][1] if cur else FIN[0][1]], 1.0, 470, 650)
+    if cur: place(fr, FRONT[FIN[cur][1]], ease_io(prog(t, ts[cur], 0.3)), 470, 650)
+    for i in range(3):                                   # big colour name above the kitchen, crossfades with the word
+        k = ease_io(prog(t, max(ts[i], 35.8), 0.3)) * (1 - ease_io(prog(t, ts[i + 1] if i < 2 else 1e9, 0.3)))
+        if k > 0: put(fr, text(FIN[i][2], MF(500, 56), CREAM + (255,), 2), W / 2, 345 + (1 - k) * 8, k, "mm")
     return fr
 
 def sc_imagine(t):                                       # «¿te imaginas cocinando así en tu jardín? Escribe «COCINA»…»
@@ -263,7 +288,7 @@ def sc_imagine(t):                                       # «¿te imaginas cocin
     return fr
 
 V.XF = 0.001
-V.SCENES[:] = [(0.0, 3.25, sc_alena), (3.25, 3.98, sc_logo), (3.98, 6.3, sc_alena), (6.3, 8.45, sc_elegant), (8.45, 12.4, sc_sculpt),
+V.SCENES[:] = [(0.0, 3.1, sc_alena), (3.1, 4.9, sc_logo), (4.9, 6.3, sc_alena), (6.3, 8.45, sc_elegant), (8.45, 12.4, sc_sculpt),
                (12.4, T_CLIP, sc_open), (T_CLIP, T_MARK, sc_full), (T_MARK, 23.8, sc_marks), (23.8, 26.3, sc_secret),
                (26.3, 30.2, sc_night), (30.2, 34.25, sc_close), (34.25, 35.8, sc_models), (35.8, T("imaginas") - 0.3, sc_finish),
                (T("imaginas") - 0.3, 99, sc_imagine)]
