@@ -50,7 +50,9 @@ if __name__ == "__main__":
     which, out = sys.argv[1], sys.argv[2]
     if which == "1":
         import wr_video1v13 as P
-        install(P.M, "compose", P.V); shutil.rmtree(P.TMP + "/v13o", ignore_errors=True)
+        if "--photo" in sys.argv: P.V.CTA_T = P.M.CTA_T = 1e6   # original darkened-house ending, no «Escríbenos» button (Polina 2026-12-01)
+        else: install(P.M, "compose", P.V)
+        shutil.rmtree(P.TMP + "/v13o", ignore_errors=True)
     else:
         import wr_video2v7 as P
         _y = np.arange(H, dtype=np.float32); _u = np.clip((_y - 1030) / 330, 0, 1)
