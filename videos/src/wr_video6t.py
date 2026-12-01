@@ -56,7 +56,11 @@ M.compose = compose
 
 # ---------------------------------------------------------------- ending (Polina 2026-11-30): logo over a kitchen photo, or dark logo on white
 END = os.environ.get("END", "photo")
-M.end_photo = K.end_photo
+_tv = K.PH["tv"]; END_TV = _tv.resize((round(_tv.width * H / _tv.height), H), Image.LANCZOS)
+def end_photo(t):                                        # Polina 2026-12-01: kitchen with the villa around it, darkened, logo on top
+    x = K.lerp((END_TV.width - W) * 0.76, (END_TV.width - W) * 0.82, ease_io(prog(t, V.LOGO_T - 0.6, 3.5)))
+    return END_TV.resize((W, H), Image.LANCZOS, box=(x, 0, x + W, H)).convert("RGBA")
+M.end_photo = end_photo
 _cmp2 = M.compose
 LOGO_DARK = V.END_LOGO.copy(); _a = LOGO_DARK.getchannel("A"); LOGO_DARK = Image.new("RGBA", LOGO_DARK.size, (28, 26, 23, 255)); LOGO_DARK.putalpha(_a)
 WHITE = Image.new("RGB", (W, H), (250, 248, 244))
