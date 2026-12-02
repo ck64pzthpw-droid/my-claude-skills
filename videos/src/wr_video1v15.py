@@ -53,9 +53,10 @@ V.SCENES[:] = [(a_, b_, V.sc_90 if f.__name__ == "sc_90" else f) for a_, b_, f i
 _cmp = M.compose                                          # v15.1: the house card dissolves into the full-screen sunset (was a jump at 45-46 s)
 def compose(t):
     S0 = Q.S0
-    if S0 - 0.35 <= t < S0 + 0.45:
-        k = ease_io(prog(t, S0 - 0.35, 0.8))
-        return Image.blend(_cmp(min(t, S0 - 0.001)), _cmp(max(t, S0)), k)
+    if S0 - 0.45 <= t < S0 + 0.5:                         # v15.4 (Polina): no double exposure — the card fades to our ground, then the house fades in
+        g = V.GROUND.copy().convert("RGBA"); g.alpha_composite(V.WM, (V.WM_POS[0], int(V.WM_POS[1]))); g = g.convert("RGB")
+        if t < S0 - 0.05: return Image.blend(_cmp(t).convert("RGB"), g, ease_io(prog(t, S0 - 0.45, 0.4)))
+        return Image.blend(g, _cmp(max(t, S0)).convert("RGB"), ease_io(prog(t, S0 - 0.05, 0.55)))
     return _cmp(t)
 M.compose = compose
 
