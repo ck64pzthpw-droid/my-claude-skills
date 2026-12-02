@@ -35,7 +35,8 @@ def sc_real(t):                                           # 9.7 - 19.3 «se fabr
                    [(11.75, V.card_img(clip("walk", max(0, t - 11.75) * 0.8)))], t)   # v15.2: no wrapping clip, the walk-through straight away
     V.show_card(fr, c, V.CARD_CY, ease_out(prog(t, 9.9, 0.5)))
     return fr
-V.SCENES[:] = [(a, b, sc_real) if f in (M.sc_factory, M.sc_plot) else (a, b, f) for a, b, f in V.SCENES]
+# v15.3 (Polina): up to «totalmente terminada» the visuals stay as in v14 (factory photos, plot drawing, «sin obras»…)
+# V.SCENES[:] = [(a, b, sc_real) if f in (M.sc_factory, M.sc_plot) else (a, b, f) for a, b, f in V.SCENES]
 V.WM_POS = (V.WM_POS[0], 150)                             # v15.1: watermark lower (Instagram covers the very top), clear of her head
 
 _ph = lambda f, cy: L.cover(V.HERE + "/refs/v15/" + f, V.CWD * 2, V.CHD * 2, 0.5, cy)
