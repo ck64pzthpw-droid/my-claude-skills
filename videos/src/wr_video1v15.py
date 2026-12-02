@@ -27,13 +27,16 @@ def clip(k, ts):
     if (k, i) not in _fc: _fc.clear() if len(_fc) > 40 else None; _fc[(k, i)] = Image.open(fs[i]).convert("RGB")
     return _fc[(k, i)]
 
-def sc_plot(t):                                           # 15.6 - 19.3 «y llegan a tu parcela completamente terminadas, listas para instalar»
+# v15.1 (Polina): real footage starts earlier and runs longer, one picture per phrase, no generated factory photos after the first
+def sc_real(t):                                           # 9.7 - 19.3 «se fabrican en fábrica … y llegan a tu parcela completamente terminadas…»
     fr = V.GROUND.copy()
-    V.label_swap(fr, [(15.65, "Llega a tu parcela"), (17.0, "Completamente terminada")], t)
-    c = V.wipe_seq(V.card_img(clip("wrap", 6.0 + (t - 15.6))), [(17.0, V.card_img(clip("walk", max(0, t - 16.9))))], t)
-    V.show_card(fr, c, V.CARD_CY, ease_out(prog(t, 15.45, 0.4)))
+    V.label_swap(fr, [(10.0, "Fabricadas en fábrica"), (14.83, "Llega a tu parcela"), (16.9, "Completamente terminada")], t)
+    c = V.wipe_seq(V.card_img(M.FACTORY_HALL, 1.03 + 0.05 * prog(t, 9.9, 2.0)),
+                   [(11.75, V.card_img(clip("wrap", 0.5 + max(0, t - 11.75)))), (16.9, V.card_img(clip("walk", max(0, t - 16.9))))], t)
+    V.show_card(fr, c, V.CARD_CY, ease_out(prog(t, 9.9, 0.5)))
     return fr
-V.SCENES[:] = [(a, b, sc_plot if f is M.sc_plot else f) for a, b, f in V.SCENES]
+V.SCENES[:] = [(a, b, sc_real) if f in (M.sc_factory, M.sc_plot) else (a, b, f) for a, b, f in V.SCENES]
+V.WM_POS = (V.WM_POS[0], 150)                             # v15.1: watermark lower (Instagram covers the very top), clear of her head
 
 LIVING = L.cover(V.HERE + "/refs/v15/interior_living.jpg", V.CWD * 2, V.CHD * 2, 0.5, 0.55)
 V.INTERIORS[:] = [LIVING, LIVING, LIVING]
@@ -41,10 +44,19 @@ V.FACTS[:] = ["Llave en mano"]                            # the real house: no m
 src90 = textwrap.dedent(inspect.getsource(V.sc_90))
 a = src90.index("        c = wipe_seq("); b = src90.index("        r = show_card(")
 src90 = src90[:a] + ("        c = wipe_seq(card_img(INTERIORS[0], 1.02 + 0.05 * prog(t, 27.7, 3.2)),\n"
-                     "                     [(29.05, card_img(CURT(13.5 + (t - 29.05) * 1.5)))], t)\n") + src90[b:]
+                     "                     [(27.71, card_img(CURT(8.5 + (t - 27.7) * 1.3)))], t)\n") + src90[b:]
 V.CURT = lambda ts: clip("curt", ts)
 exec(src90, V.__dict__)
 V.SCENES[:] = [(a_, b_, V.sc_90 if f.__name__ == "sc_90" else f) for a_, b_, f in V.SCENES]
+
+_cmp = M.compose                                          # v15.1: the house card dissolves into the full-screen sunset (was a jump at 45-46 s)
+def compose(t):
+    S0 = Q.S0
+    if S0 - 0.35 <= t < S0 + 0.45:
+        k = ease_io(prog(t, S0 - 0.35, 0.8))
+        return Image.blend(_cmp(min(t, S0 - 0.001)), _cmp(max(t, S0)), k)
+    return _cmp(t)
+M.compose = compose
 
 def _frame(i):
     if not A.GIRL: M.extract()
