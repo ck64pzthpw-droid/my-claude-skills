@@ -40,7 +40,7 @@ def sc_real(t):                                           # 9.7 - 19.3 «se fabr
 V.WM_POS = (V.WM_POS[0], 150)                             # v15.1: watermark lower (Instagram covers the very top), clear of her head
 
 _ph = lambda f, cy: L.cover(V.HERE + "/refs/v15/" + f, V.CWD * 2, V.CHD * 2, 0.5, cy)
-V.INTERIORS[:] = [_ph("interior_kitchen_sign.jpg", 0.45), _ph("interior_sofa_kitchen.jpg", 0.5), _ph("interior_sofa_kitchen.jpg", 0.5)]   # v15.2: Polina's photos
+V.INTERIORS[:] = [_ph("interior_kitchen_sign.jpg", 0.45), _ph("interior_window_sofa.jpg", 0.52), _ph("interior_window_sofa.jpg", 0.52)]   # v15.2: Polina's photos
 V.FACTS[:] = ["Llave en mano"]                            # the real house: no model / m² claims under it
 src90 = textwrap.dedent(inspect.getsource(V.sc_90))
 a = src90.index("        c = wipe_seq("); b = src90.index("        r = show_card(")
