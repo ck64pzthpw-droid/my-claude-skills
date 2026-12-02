@@ -27,6 +27,11 @@ def s2C(s):
     if s < SJ1: return TJ
     return s2T(s) - DT
 
+# v19.1 (Polina): subtitles a little lower in the split (were close to her face), gold labels a little lower (away from the logo)
+V.SUB_CY = L.SUB_CY = V.SUB_CY + 60
+_eb = V.eyebrow
+V.eyebrow = lambda fr, s_, x, y, k, center=False: _eb(fr, s_, x, y + 18 if abs(y - V.EY) < 1 and s_ != "Contrato" else y, k, center)
+
 # ---------------------------------------------------------------- words: no «Ni un céntimo más!»
 i = [w for w, _ in A.WL].index("Ni")
 del A.WL[i:i + 4]
