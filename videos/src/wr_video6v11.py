@@ -53,44 +53,41 @@ P3.BAND = Image.new("RGBA", (W, H), (0, 0, 0, 0))         # v11.3: no shade unde
 T = K.T
 T_SC, T_NAD, T_HAS = T("escultura") - 0.1, T("Nadie") - 0.1, T("Hasta") - 0.1
 T_OPEN = T("abres") + 0.05                               # the lid rises on «Hasta que la abres» (4 s of Polina's clip)
-DX, DY, DZ = 2.80, 0.96, 1.15                            # model D (plegable), closed
-SC = 200; O = (W / 2 - (DX - DY) / 2 * S.C30 * SC, 520 - ((DX + DY) * 0.25 - DZ / 2) * SC)
+# v11.6 (Polina): the drawing is the kitchen that opens in the video (2,85 × 0,73 × 2,28 m, her spec), traced over the clip's
+# first frame in the same place, so the drawing turns into the video, which then opens on «Hasta que la abres»
+_s = 2.94 * 500 / 1176; _x0, _y0 = W / 2 - 1764 * 500 / 1176 / 2, K.OBJ_CY - 250
+def _p(u, v): return (_x0 + u * _s, _y0 + v * _s)        # (u, v): the clip's first frame at 600×400
+SEGS = [[(80, 42), (80, 358), (483, 368), (483, 33), (80, 42)],           # front face
+        [(80, 42), (86, 24), (486, 10), (521, 22), (483, 33)],             # top
+        [(521, 22), (524, 340), (487, 369)],                               # right side
+        [(86, 50), (146, 294), (406, 296), (474, 44)],                     # facets of the lid
+        [(146, 294), (86, 354)], [(406, 296), (468, 364)],
+        [(86, 47), (479, 39)]]                                             # the light line under the lid
 def lineart(fr, t, a):
     if a <= 0: return
-    S.iso_box(fr, O, SC, (DX, DY, DZ), ease_io(prog(t, 8.2, 1.1)), 0.0, 0.0, a, windows=False)
-    P = lambda x, y, z: S.iso(x, y, z, O, SC); f = S.MF(500, 26)
+    lay, d = S.ss_canvas(W, H); n = len(SEGS)
+    for i_, seg in enumerate(SEGS):
+        k = ease_io(prog(t, 8.25 + i_ * 0.17, 0.45))
+        if k <= 0: continue
+        pts = [_p(*q) for q in seg]; L_ = [np.hypot(b[0] - a_[0], b[1] - a_[1]) for a_, b in zip(pts, pts[1:])]; tot = sum(L_) * k; out = [pts[0]]
+        for (a_, b), l in zip(zip(pts, pts[1:]), L_):
+            if tot <= 0: break
+            f = min(1, tot / l); out.append((lerp(a_[0], b[0], f), lerp(a_[1], b[1], f))); tot -= l
+        S.hair(d, out, INKD, a, 2.2)
+    fr.alpha_composite(S.ss_done(lay, W, H)); f = S.MF(500, 26)
     if a > 0.99:
-        S.iso_dim(fr, P(0, DY, 0), P(DX, DY, 0), (-26, 46), "2,80 m", prog(t, 8.9, 0.6), f)
-        S.iso_dim(fr, P(DX, DY, 0), P(DX, 0, 0), (40, 22), "0,96", prog(t, 9.2, 0.5), f)
-        S.iso_dim(fr, P(DX, 0, 0), P(DX, 0, DZ), (46, 0), "1,15", prog(t, 9.4, 0.5), f)
-COBRE = os.environ.get("COBRE", "1") == "1"                 # v11.5 option: the whole reveal in Polina's copper renders
-CLOSED = Image.open(K.RK + ("d_cobre_closed.png" if COBRE else "d_gris_closed.png")).convert("RGBA"); CLOSED = CLOSED.crop(CLOSED.getchannel("A").getbbox())
-OPEN_CU = Image.open(K.RK + "d_cobre_open_front.png").convert("RGBA"); OPEN_CU = OPEN_CU.crop(OPEN_CU.getchannel("A").getbbox())
+        S.iso_dim(fr, _p(80, 358), _p(483, 368), (0, 52), "2,85 m", prog(t, 9.6, 0.6), f)
+        S.iso_dim(fr, _p(524, 22), _p(524, 340), (52, 0), "2,28 m", prog(t, 9.9, 0.6), f)
+        S.iso_dim(fr, _p(483, 33), _p(521, 22), (14, -46), "0,73", prog(t, 10.2, 0.5), f)
 def sc_reveal(t):                                        # «Por fuera, una escultura de acero. Nadie diría… Hasta que la abres:
     fr = V.GROUND.copy()                                 #  la tapa se eleva … se enciende la luz y aparece una cocina completa»
     V.label_swap(fr, [(8.2, "Por fuera"), (T_SC + 0.9, "Escultura de acero"), (T_NAD, "¿Una cocina?"), (T_HAS, "Hasta que la abres"),
                       (T("techo") - 0.2, "La tapa se convierte en techo"), (T("enciende") - 0.1, "Se enciende la luz"),
                       (T("aparece") - 0.1, "Cocina completa")], t)
-    ko = ease_io(prog(t, T_NAD + 0.2, 1.2)); kl = 1 - ease_io(prog(t, T("cocina", T("Nadie")) + 0.05, 0.6))               # line drawing -> the real kitchen
-    lineart(fr, t, kl)
+    kv = ease_io(prog(t, T("cocina", T("Nadie")) + 0.05, 0.7))   # drawing -> the video, in place
+    lineart(fr, t, 1 - kv)
     h = 500 + 40 * ease_io(prog(t, T("aparece") - 0.3, 3.0))
-    kc = ease_io(prog(t, T_OPEN - 0.3, 0.3))            # closed render -> the opening kitchen
-    kx = ease_io(prog(t, T_OPEN + 0.15, 0.5)) if COBRE else kc   # copper: the closed box stays until the open one has risen
-    if ko > 0 and kx < 1:
-        k = ko * (1 - kx); K.place(fr, CLOSED, k, 330, 560 - 14 * (1 - ko) + (85 * ease_io(prog(t, T_HAS - 0.2, 0.6)) if COBRE else 0))   # copper: sits down onto the open kitchen's base
-    if COBRE:                                            # the open copper kitchen rises out of the closed one (bottom-up wipe)
-        box = None
-        if kc > 0:
-            r = ease_io(prog(t, T_OPEN - 0.3, 1.1)); o = OPEN_CU; m = np.zeros((o.height, 1), np.float32)
-            yy = np.arange(o.height); edge_ = o.height * (1.15 - 1.3 * r); m[:, 0] = np.clip((yy - edge_) / 90, 0, 1)
-            a = np.asarray(o.getchannel("A")).astype(np.float32) * m; o = o.copy(); o.putalpha(Image.fromarray(a.astype(np.uint8)))
-            K.place(fr, o, min(1, kc * 2), h, 560)
-    else: box = K.place(fr, K.open_frame((t - T_OPEN) * 24), kc, h) if kc > 0 else None
-    if False:
-        lay, d = K.layer(); K.brackets(d, box, ease_io(prog(t, T_SC + 0.7, 0.6)) * (1 - ease_io(prog(t, T_OPEN, 0.3)))); K.done(fr, lay)
-        yb = box[1] + box[3] + 48
-        K.gpill("Escultura de acero", prog(t, T_SC + 0.7, 0.4) * (1 - prog(t, T_NAD - 0.1, 0.2)), fr, W / 2, yb)
-        K.gpill("Nadie diría que es una cocina", prog(t, T_NAD + 0.1, 0.4) * (1 - prog(t, T_OPEN, 0.3)), fr, W / 2, yb)
+    if kv > 0: K.place(fr, K.open_frame((t - T_OPEN) * 24), kv, h)
     if t < 8.55:                                         # the kitchen photo fades out as the drawing starts
         return Image.blend(K6.sc_elegant(t), fr, ease_io(prog(t, 8.1, 0.45)))
     return fr
@@ -101,7 +98,7 @@ i = [n for n, (a, b, f) in enumerate(V.SCENES) if f is K6.sc_elegant][0]
 V.SCENES.insert(i + 1, (8.1, SC_END, sc_reveal))
 
 # Polina's renders of model D (2026-12-06) for «gris claro, grafito o cobre»; the «Parrilla…» marks stay on the old front view
-K.FRONT_MARK = K.FRONT["cobre" if COBRE else "gris"]
+K.FRONT_MARK = K.FRONT["gris"]
 exec(textwrap.dedent(inspect.getsource(K.sc_marks)).replace('FRONT["gris"]', "FRONT_MARK"), K.__dict__)
 V.SCENES[:] = [(a, b, K.sc_marks if f.__name__ == "sc_marks" else f) for a, b, f in V.SCENES]
 exec(textwrap.dedent(inspect.getsource(K.sc_finish)).replace("1.0, 470, 650", "1.0, 560, 640").replace("ts[cur], 0.3)), 470, 650", "ts[cur], 0.3)), 560, 640")
