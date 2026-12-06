@@ -94,6 +94,15 @@ exec(textwrap.dedent(inspect.getsource(K.sc_finish)).replace("1.0, 470, 650", "1
 V.SCENES[:] = [(a, b, K.sc_finish if f.__name__ == "sc_finish" else f) for a, b, f in V.SCENES]
 for k in ("gris", "grafito", "cobre"): K.FRONT[k] = Image.open(K.RK + f"d_{k}_open.png").convert("RGBA")
 
+# ending photo (Polina 2026-12-06): model D in the garden with the villa, full screen, slow push, darkened under the logo
+_eb = Image.open(K.RK + "end_d_jardin.jpg").convert("RGB")
+END_IM = _eb.resize((W, round(_eb.height * W / _eb.width)), Image.LANCZOS)
+def end_photo(t):
+    z = 1.0 + 0.05 * ease_io(prog(t, V.LOGO_T - 0.6, 3.5)); cw, ch = W / z, H / z
+    x0 = (END_IM.width - cw) / 2; y0 = (END_IM.height - ch) * 0.55
+    return END_IM.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch)).convert("RGBA")
+M.end_photo = end_photo
+
 # ---------------------------------------------------------------- layout on T
 N.EDGE_T[:] = [(0, 0), (N.E_IN, 0), (N.E_SPLIT, 1),
                (8.15, 1), (8.55, 2), (20.0, 2), (20.35, 1),         # the kitchen alone; cuts 9.77 and 18.8 under it
