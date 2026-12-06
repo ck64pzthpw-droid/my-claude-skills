@@ -39,20 +39,20 @@ DARK = [False]
 _y = np.arange(H, dtype=np.float32); SOFT = P3._g(0.42 * np.exp(-((_y - V.SUB_CY) / 130) ** 2))   # no hard edge
 _ds = M._draw_subs
 def draw_subs(layer, t):
-    if not DARK[0]:
-        e = N.edge(None)                                  # soft shade behind them also when she is full screen
-        if e < A.PANEL_H: layer.alpha_composite(L.with_alpha(SOFT, 1 - e / A.PANEL_H))
-        return _ds(layer, t)
     tmp = Image.new("RGBA", (W, H), (0, 0, 0, 0)); _ds(tmp, t)
+    if not DARK[0]:                                       # v11.3 (Polina): no gradient band, only a shadow under the letters
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh.putalpha(tmp.getchannel("A").point(lambda v: int(v * 0.55)).filter(ImageFilter.GaussianBlur(9)))
+        layer.alpha_composite(sh, (0, 3)); layer.alpha_composite(tmp); return
     a = np.asarray(tmp).astype(np.float32); lum = a[..., :3].mean(2) / 255; al = a[..., 3] * np.clip((lum - 0.25) / 0.6, 0, 1)
     out = np.zeros_like(a); out[..., :3] = INKD; out[..., 3] = al
     layer.alpha_composite(Image.fromarray(out.astype(np.uint8), "RGBA"))
 M._draw_subs = draw_subs
+P3.BAND = Image.new("RGBA", (W, H), (0, 0, 0, 0))         # v11.3: no shade under the seam either
 
 # ---------------------------------------------------------------- the kitchen reveal, full screen, no Alena
 T = K.T
 T_SC, T_NAD, T_HAS = T("escultura") - 0.1, T("Nadie") - 0.1, T("Hasta") - 0.1
-T_OPEN = T("Hasta") + 0.15                               # the lid rises on «Hasta que la abres» (4 s of Polina's clip)
+T_OPEN = T("abres") + 0.05                               # the lid rises on «Hasta que la abres» (4 s of Polina's clip)
 DX, DY, DZ = 2.80, 0.96, 1.15                            # model D (plegable), closed
 SC = 200; O = (W / 2 - (DX - DY) / 2 * S.C30 * SC, 600 - ((DX + DY) * 0.25 - DZ / 2) * SC)
 def lineart(fr, t, a):
@@ -68,11 +68,11 @@ def sc_reveal(t):                                        # «Por fuera, una escu
     V.label_swap(fr, [(8.2, "Por fuera"), (T_SC + 0.9, "Escultura de acero"), (T_NAD, "¿Una cocina?"), (T_HAS, "Hasta que la abres"),
                       (T("techo") - 0.2, "La tapa se convierte en techo"), (T("enciende") - 0.1, "Se enciende la luz"),
                       (T("aparece") - 0.1, "Cocina completa")], t)
-    ko = ease_io(prog(t, T_SC + 0.6, 0.7))               # line drawing -> the real kitchen
+    ko = ease_io(prog(t, T("cocina", T("Nadie")) + 0.05, 0.6))               # line drawing -> the real kitchen
     lineart(fr, t, 1 - ko)
     h = 500 + 40 * ease_io(prog(t, T("aparece") - 0.3, 3.0))
     box = K.place(fr, K.open_frame((t - T_OPEN) * 24), ko, h)
-    if box and t < T_OPEN + 0.3:
+    if False:
         lay, d = K.layer(); K.brackets(d, box, ease_io(prog(t, T_SC + 0.7, 0.6)) * (1 - ease_io(prog(t, T_OPEN, 0.3)))); K.done(fr, lay)
         yb = box[1] + box[3] + 48
         K.gpill("Escultura de acero", prog(t, T_SC + 0.7, 0.4) * (1 - prog(t, T_NAD - 0.1, 0.2)), fr, W / 2, yb)
@@ -90,9 +90,13 @@ V.SCENES.insert(i + 1, (8.1, SC_END, sc_reveal))
 K.FRONT_MARK = K.FRONT["gris"]
 exec(textwrap.dedent(inspect.getsource(K.sc_marks)).replace('FRONT["gris"]', "FRONT_MARK"), K.__dict__)
 V.SCENES[:] = [(a, b, K.sc_marks if f.__name__ == "sc_marks" else f) for a, b, f in V.SCENES]
-exec(textwrap.dedent(inspect.getsource(K.sc_finish)).replace("1.0, 470, 650", "1.0, 560, 640").replace("ts[cur], 0.3)), 470, 650", "ts[cur], 0.3)), 560, 640"), K.__dict__)
+exec(textwrap.dedent(inspect.getsource(K.sc_finish)).replace("1.0, 470, 650", "1.0, 560, 640").replace("ts[cur], 0.3)), 470, 650", "ts[cur], 0.3)), 560, 640")
+     .replace("        if k > 0: put(", "        if False: put("), K.__dict__)          # v11.3: no colour names (too close to the kitchen)
 V.SCENES[:] = [(a, b, K.sc_finish if f.__name__ == "sc_finish" else f) for a, b, f in V.SCENES]
 for k in ("gris", "grafito", "cobre"): K.FRONT[k] = Image.open(K.RK + f"d_{k}_open.png").convert("RGBA")
+
+T_NIGHT_END = T("cierras") - 0.25
+V.SCENES[:] = [(a, T_NIGHT_END, f) if f.__name__ == "sc_night" else (T_NIGHT_END, b, f) if f.__name__ == "sc_close" else (a, b, f) for a, b, f in V.SCENES]
 
 # ending photo (Polina 2026-12-06): model D in the garden with the villa, full screen, slow push, darkened under the logo
 _eb = Image.open(K.RK + "end_d_jardin.jpg").convert("RGB")
@@ -106,8 +110,7 @@ M.end_photo = end_photo
 # ---------------------------------------------------------------- layout on T
 N.EDGE_T[:] = [(0, 0), (N.E_IN, 0), (N.E_SPLIT, 1),
                (8.15, 1), (8.55, 2), (20.0, 2), (20.35, 1),         # the kitchen alone; cuts 9.77 and 18.8 under it
-               (26.4, 1), (26.7, 2), (37.6, 2), (37.95, 1),         # cuts 26.87, 31.67, 36.57
-               (40.85, 1), (41.3, 0), (99, 0)]                      # «Escribe COCINA…»: Alena full screen to the end
+               (26.4, 1), (26.7, 2), (38.3, 2), (38.85, 0), (99, 0)]   # cuts 26.87, 31.67, 36.57; Alena full screen from «¿Te imaginas…» to the end
 for c in N.CUTS:
     for dt in (-0.06, 0, 0.06):
         N.CUR[0] = c + dt; assert N.edge(None) >= H - 1, ("cut visible", c)
