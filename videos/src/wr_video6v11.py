@@ -128,9 +128,22 @@ for c in N.CUTS:
     for dt in (-0.06, 0, 0.06):
         N.CUR[0] = c + dt; assert N.edge(None) >= H - 1, ("cut visible", c)
 
+# name sticker on «Soy Alena, de WhiteRoom Group» (as in «120 días»), in this video's light colours: cream name box, bronze tag
+LT = (2.3, 5.9)
+def lower_third(fr, T_, x=60, y=1290):
+    k = ease_io(prog(T_, LT[0], 0.45)) * (1 - ease_io(prog(T_, LT[1], 0.35)))
+    if k <= 0: return
+    name = S.text("Alena", S.MF(500, 62), INKD + (255,)); tag = S.text("WHITEROOM GROUP", S.MF(600, 22), LIGHT + (255,), 4)
+    nw, nh = name.width + 64, 96; tw_, th = tag.width + 40, 44
+    box = Image.new("RGBA", (max(nw, tw_), nh + th), (0, 0, 0, 0)); d = ImageDraw.Draw(box)
+    d.rectangle([0, 0, tw_ - 1, th - 1], fill=BRONZE + (255,)); d.rectangle([0, th, nw - 1, th + nh - 1], fill=LIGHT + (245,))
+    d.line([(0, th), (0, th + nh - 1)], fill=BRONZE + (255,), width=4)
+    box.alpha_composite(tag, (20, (th - tag.height) // 2)); box.alpha_composite(name, (32, th + (nh - name.height) // 2 - 3))
+    w = int(box.width * k)
+    if w > 0: fr.alpha_composite(box.crop((0, 0, w, box.height)), (x, y))
 def frame_at(T_):
     N.CUR[0] = T_; DARK[0] = N.edge(None) > A.PANEL_H + (H - A.PANEL_H) * 0.5
-    return M.compose(T2s(T_)).convert("RGB")
+    fr = M.compose(T2s(T_)).convert("RGBA"); lower_third(fr, T_); return fr.convert("RGB")
 def _frame(i):
     if not A.GIRL: N.extract()
     p = f"{TMP}/v6no/{i:04d}.jpg"; frame_at(i / FPS).save(p, quality=95, subsampling=0); return p
