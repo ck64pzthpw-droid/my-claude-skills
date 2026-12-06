@@ -40,7 +40,7 @@ _y = np.arange(H, dtype=np.float32); SOFT = P3._g(0.42 * np.exp(-((_y - V.SUB_CY
 _ds = M._draw_subs
 def draw_subs(layer, t):
     tmp = Image.new("RGBA", (W, H), (0, 0, 0, 0)); _ds(tmp, t)
-    if not DARK[0]:                                       # v11.3 (Polina): no gradient band, only a shadow under the letters
+    if not DARK[0] and N.edge(None) < 1:                # v11.3 (Polina): no gradient band, only a shadow under the letters
         sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh.putalpha(tmp.getchannel("A").point(lambda v: int(v * 0.55)).filter(ImageFilter.GaussianBlur(9)))
         layer.alpha_composite(sh, (0, 3)); layer.alpha_composite(tmp); return
     a = np.asarray(tmp).astype(np.float32); lum = a[..., :3].mean(2) / 255; al = a[..., 3] * np.clip((lum - 0.25) / 0.6, 0, 1)
@@ -54,7 +54,7 @@ T = K.T
 T_SC, T_NAD, T_HAS = T("escultura") - 0.1, T("Nadie") - 0.1, T("Hasta") - 0.1
 T_OPEN = T("abres") + 0.05                               # the lid rises on «Hasta que la abres» (4 s of Polina's clip)
 DX, DY, DZ = 2.80, 0.96, 1.15                            # model D (plegable), closed
-SC = 200; O = (W / 2 - (DX - DY) / 2 * S.C30 * SC, 600 - ((DX + DY) * 0.25 - DZ / 2) * SC)
+SC = 200; O = (W / 2 - (DX - DY) / 2 * S.C30 * SC, 520 - ((DX + DY) * 0.25 - DZ / 2) * SC)
 def lineart(fr, t, a):
     if a <= 0: return
     S.iso_box(fr, O, SC, (DX, DY, DZ), ease_io(prog(t, 8.2, 1.1)), 0.0, 0.0, a, windows=False)
@@ -63,15 +63,19 @@ def lineart(fr, t, a):
         S.iso_dim(fr, P(0, DY, 0), P(DX, DY, 0), (-26, 46), "2,80 m", prog(t, 8.9, 0.6), f)
         S.iso_dim(fr, P(DX, DY, 0), P(DX, 0, 0), (40, 22), "0,96", prog(t, 9.2, 0.5), f)
         S.iso_dim(fr, P(DX, 0, 0), P(DX, 0, DZ), (46, 0), "1,15", prog(t, 9.4, 0.5), f)
+CLOSED = Image.open(K.RK + "d_gris_closed.png").convert("RGBA"); CLOSED = CLOSED.crop(CLOSED.getchannel("A").getbbox())
 def sc_reveal(t):                                        # «Por fuera, una escultura de acero. Nadie diría… Hasta que la abres:
     fr = V.GROUND.copy()                                 #  la tapa se eleva … se enciende la luz y aparece una cocina completa»
     V.label_swap(fr, [(8.2, "Por fuera"), (T_SC + 0.9, "Escultura de acero"), (T_NAD, "¿Una cocina?"), (T_HAS, "Hasta que la abres"),
                       (T("techo") - 0.2, "La tapa se convierte en techo"), (T("enciende") - 0.1, "Se enciende la luz"),
                       (T("aparece") - 0.1, "Cocina completa")], t)
-    ko = ease_io(prog(t, T("cocina", T("Nadie")) + 0.05, 0.6))               # line drawing -> the real kitchen
-    lineart(fr, t, 1 - ko)
+    ko = ease_io(prog(t, T_NAD + 0.2, 1.2)); kl = 1 - ease_io(prog(t, T("cocina", T("Nadie")) + 0.05, 0.6))               # line drawing -> the real kitchen
+    lineart(fr, t, kl)
     h = 500 + 40 * ease_io(prog(t, T("aparece") - 0.3, 3.0))
-    box = K.place(fr, K.open_frame((t - T_OPEN) * 24), ko, h)
+    kc = ease_io(prog(t, T_OPEN - 0.3, 0.3))            # closed render -> the opening kitchen
+    if ko > 0 and kc < 1:
+        k = ko * (1 - kc); K.place(fr, CLOSED, k, 330, 560 - 14 * (1 - ko))
+    box = K.place(fr, K.open_frame((t - T_OPEN) * 24), kc, h) if kc > 0 else None
     if False:
         lay, d = K.layer(); K.brackets(d, box, ease_io(prog(t, T_SC + 0.7, 0.6)) * (1 - ease_io(prog(t, T_OPEN, 0.3)))); K.done(fr, lay)
         yb = box[1] + box[3] + 48
@@ -107,6 +111,8 @@ def end_photo(t):
     return END_IM.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch)).convert("RGBA")
 M.end_photo = end_photo
 
+N.SHOTS[2] = (18.8, 1.25, 0.5, 150)                     # v11.4: her head lower in the split, away from the subtitles
+N.SHOTS[0] = (0.0, 1.3, 0.5, 200)
 # ---------------------------------------------------------------- layout on T
 N.EDGE_T[:] = [(0, 0), (N.E_IN, 0), (N.E_SPLIT, 1),
                (8.15, 1), (8.55, 2), (20.0, 2), (20.35, 1),         # the kitchen alone; cuts 9.77 and 18.8 under it
