@@ -86,6 +86,14 @@ V.SCENES[:] = [(a, 8.1 if f is K6.sc_elegant else b, f) for a, b, f in V.SCENES]
 i = [n for n, (a, b, f) in enumerate(V.SCENES) if f is K6.sc_elegant][0]
 V.SCENES.insert(i + 1, (8.1, SC_END, sc_reveal))
 
+# Polina's renders of model D (2026-12-06) for «gris claro, grafito o cobre»; the «Parrilla…» marks stay on the old front view
+K.FRONT_MARK = K.FRONT["gris"]
+exec(textwrap.dedent(inspect.getsource(K.sc_marks)).replace('FRONT["gris"]', "FRONT_MARK"), K.__dict__)
+V.SCENES[:] = [(a, b, K.sc_marks if f.__name__ == "sc_marks" else f) for a, b, f in V.SCENES]
+exec(textwrap.dedent(inspect.getsource(K.sc_finish)).replace("1.0, 470, 650", "1.0, 560, 640").replace("ts[cur], 0.3)), 470, 650", "ts[cur], 0.3)), 560, 640"), K.__dict__)
+V.SCENES[:] = [(a, b, K.sc_finish if f.__name__ == "sc_finish" else f) for a, b, f in V.SCENES]
+for k in ("gris", "grafito", "cobre"): K.FRONT[k] = Image.open(K.RK + f"d_{k}_open.png").convert("RGBA")
+
 # ---------------------------------------------------------------- layout on T
 N.EDGE_T[:] = [(0, 0), (N.E_IN, 0), (N.E_SPLIT, 1),
                (8.15, 1), (8.55, 2), (20.0, 2), (20.35, 1),         # the kitchen alone; cuts 9.77 and 18.8 under it
