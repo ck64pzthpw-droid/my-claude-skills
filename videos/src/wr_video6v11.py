@@ -49,6 +49,11 @@ def draw_subs(layer, t):
 M._draw_subs = draw_subs
 P3.BAND = Image.new("RGBA", (W, H), (0, 0, 0, 0))         # v11.3: no shade under the seam either
 
+# brand spelling (Polina 2026-12-06): always «WHITEROOM Group»
+A.WL[:] = [("WHITEROOM" if w == "WhiteRoom" else w, t_) for w, t_ in A.WL]
+A.CH_TXT[:] = [c.replace("WhiteRoom Group", "WHITEROOM Group") for c in A.CH_TXT]
+K.L.CHUNKS = V.build_chunks(); K.L.CHUNKS[-1].end = K.VID_END; M._centre_lines()
+
 # ---------------------------------------------------------------- the kitchen reveal, full screen, no Alena
 T = K.T
 T_SC, T_NAD, T_HAS = T("escultura") - 0.1, T("Nadie") - 0.1, T("Hasta") - 0.1
@@ -133,7 +138,7 @@ LT = (2.3, 5.9)
 def lower_third(fr, T_, x=60, y=1290):
     k = ease_io(prog(T_, LT[0], 0.45)) * (1 - ease_io(prog(T_, LT[1], 0.35)))
     if k <= 0: return
-    name = S.text("Alena", S.MF(500, 62), INKD + (255,)); tag = S.text("WHITEROOM GROUP", S.MF(600, 22), LIGHT + (255,), 4)
+    name = S.text("Alena", S.MF(500, 62), INKD + (255,)); tag = S.text("WHITEROOM Group", S.MF(600, 22), LIGHT + (255,), 2)
     nw, nh = name.width + 64, 96; tw_, th = tag.width + 40, 44
     box = Image.new("RGBA", (max(nw, tw_), nh + th), (0, 0, 0, 0)); d = ImageDraw.Draw(box)
     d.rectangle([0, 0, tw_ - 1, th - 1], fill=BRONZE + (255,)); d.rectangle([0, th, nw - 1, th + nh - 1], fill=LIGHT + (245,))
