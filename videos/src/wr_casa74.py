@@ -215,7 +215,7 @@ def subs(fr, t, cy, dark):
 P = 1000
 T_IN = T("CASA") - 0.05
 SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.8, P), (24.1, P), (24.45, H),
-        (29.6, H), (29.95, P), (31.4, P), (31.75, H), (39.5, H), (39.85, P), (41.75, P), (42.1, H), (43.65, H), (44.1, 0), (99, 0)]
+        (43.65, H), (44.1, 0), (99, 0)]
 JUMPS = [8.17, 16.37, 24.57, 32.77, 38.33]; HAND = (42.25, 43.05)
 def seam(t):
     for (a0, v0), (a1, v1) in zip(SEAM, SEAM[1:]):
@@ -275,10 +275,19 @@ def sc_size(t, f):                                       # «74 metros cuadrados
     return fr
 
 T_LUZ = T("luz")
-def sc_interior(t, f):                                   # «En su interior: un salón-comedor lleno de luz natural»
+SD = []
+def sd_frames():
+    d = TMP + "/sd1"; os.makedirs(d, exist_ok=True)
+    if not glob.glob(d + "/*.jpg"):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", RC + "seedance1.mp4", "-q:v", "2", d + "/s_%04d.jpg"], check=True)
+    SD[:] = sorted(glob.glob(d + "/*.jpg"))
+SC_INT = (12.05, 16.5)
+def sc_interior(t, f):                                   # «En su interior: un salón-comedor lleno de luz natural»: Polina's walk-through video
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    card(fr, INT_SQ, W / 2, 840, 1000, 1000, 1, 1.0 + 0.06 * prog(t, 12.0, 4.6), zc=(0.55, 0.5))
-    k = eio(prog(t, T_LUZ - 0.1, 0.9)) * 0.22             # a little more sunlight on «luz natural»
+    if not SD: sd_frames()
+    u = clamp((t - SC_INT[0]) / (SC_INT[1] - SC_INT[0] - 0.1)); im = load(SD[min(len(SD) - 1, int(u * (len(SD) - 1)))])
+    card(fr, im, W / 2, 820, 1000, 800, 1, 1.0)
+    k = 0
     if k > 0:
         y = np.linspace(0, 1, 1000)[None, :]; x = np.linspace(0, 1, 1000)[:, None]
         m = np.clip((y * 0.8 + (1 - x) * 0.4 - 0.45), 0, 1) * k
@@ -435,7 +444,7 @@ def sc_custom(t, f):                                     # «fachada, mobiliario
 T_NEC, T_SEG, T_DUP = T("Necesitas"), T("segunda"), T("duplica")
 F_NUM = MF(200, 140)
 def sc_floor2(t, f):                                     # «¿Necesitas más espacio? Añade una segunda planta y duplica su superficie»
-    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); kin = eo(prog(t, 29.6, 0.4))
+    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); kin = eo(prog(t, 30.7, 0.4))
     s = lerp(36, 48, f); cy = lerp(580, 860, f) + (1 - eio(prog(t, T_SEG - 0.3, 0.8))) * lerp(60, 80, f) * f
     o = iso_origin(W / 2, cy, HOUSE[0], HOUSE[1], 2 * HOUSE[2] + LEG, s)
     k2 = eo(prog(t, T_SEG - 0.1, 0.9)); c = Canvas()
@@ -467,7 +476,7 @@ def sc_build(t, f):                                      # «La fabricamos e ins
         c.poly(sh, (60, 50, 40), 0.10 * kd)
     house(c, o, s, eo(prog(t, T_FAB - 0.2, 1.1)), 1, fill=prog(t, T_FAB + 0.7, 0.5), glass=prog(t, T_FAB + 0.8, 0.6), z0=lift, hidden=False)
     fr.alpha_composite(c.done())
-    kt = eo(prog(t, T_CUA - 0.5, 0.4))                   # 4 months: four bars fill one after another
+    kt = eo(prog(t, T_TER, 0.4))                   # 4 months: four bars fill one after another
     if kt > 0:
         bw, gap, y = 205, 18, 1260; x0 = W / 2 - (4 * bw + 3 * gap) / 2; cc = Canvas()
         for i in range(4):
@@ -506,6 +515,24 @@ def sc_contract(t, f):                                   # «con un precio fijo 
         l3 = text("desde la firma", MF(500, 24), DBEIGE); put(fr, l3, tx + 30, ty + 180, kp)
     return fr
 
+RECAP = ["74 m² de superficie", "2 dormitorios", "Cocina y baño completo", "Climatización y domótica", "Lista en 4 meses", "Precio fijo"]
+def sc_recap(t, f):                                      # «con un precio fijo desde la firma del contrato»: all the advantages at a glance
+    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    hd = text("CASA 74", MF(300, 84), INK, 4); put(fr, hd, W / 2 - hd.width / 2, 330, eo(prog(t, 40.45, 0.35)))
+    rw, rh, gap = 860, 92, 14; x0 = (W - rw) / 2; y0 = 500
+    for i, lab in enumerate(RECAP):
+        last = i == len(RECAP) - 1; k = eo(prog(t, 40.55 + i * 0.13 if not last else T_PRE - 0.05, 0.35))
+        if k <= 0: continue
+        y = y0 + i * (rh + gap) + (1 - k) * 18; c = Canvas()
+        c.rrect([x0, y, x0 + rw, y + rh], rh / 2, fill=INK if last else WHITE, outline=None if last else BEIGE, w=2, a=k)
+        if not last:
+            c.ell([x0 + 22, y + 22, x0 + 70, y + 70], fill=INK, a=k)
+            c.line([(x0 + 35, y + 47), (x0 + 43, y + 55), (x0 + 58, y + 38)], BG, k, 3.2)
+        fr.alpha_composite(c.done())
+        if last: fr.alpha_composite(alpha(icon("lock", 52, BG), k), (int(x0 + 20), int(y + 20)))
+        tl = text(lab, MF(600 if last else 500, 36), BG if last else INK); put(fr, tl, x0 + 96, y + (rh - tl.height) / 2, k)
+    return fr
+
 T_ESC = T("Escribe")
 def sc_cta(t, f):                                        # «Escribe CASA en comentarios»: a comment being typed
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); k = eo(prog(t, 42.45, 0.4))
@@ -527,8 +554,8 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
-          (16.5, 22.45, sc_plan, True, True), (22.45, 24.4, sc_custom_split, True, True), (24.4, 29.6, sc_custom, True, True),
-          (29.6, 35.4, sc_floor2, True, True), (35.4, 39.5, sc_build, True, True), (39.5, 42.4, sc_contract, True, True),
+          (16.5, 22.45, sc_plan, True, True), (22.45, 24.4, sc_custom_split, True, True), (24.4, 30.7, sc_custom, True, True),
+          (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
           (42.4, 44.2, sc_cta, True, False)]
 def panel(t):
     fr = Image.new("RGBA", (W, H), BG + (255,)); f = fullness(t)
