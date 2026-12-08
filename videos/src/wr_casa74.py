@@ -133,7 +133,7 @@ def pill(s, f, fg, bg, pad=(20, 11)):
 
 # ---------------------------------------------------------------- photos
 def load(p): return Image.open(p).convert("RGB")
-EXT = load(RC + "ext_olivos.png"); INT = load(RC + "int_salon.png"); PLAN = Image.open(RC + "plan_3d.png").convert("RGBA")
+EXT = load(RC + "ext_olivos.png"); BED = load(RC + "int_dormitorio.png"); INT = load(RC + "int_salon.png"); PLAN = Image.open(RC + "plan_3d.png").convert("RGBA")
 def crop_rel(im, x0, y0, x1, y1): w, h = im.size; return im.crop((int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)))
 EXT_WIDE = crop_rel(EXT, 0, 200 / 700, 1, 543 / 700)    # the whole house, sky and gravel trimmed (never crop the house)
 EXT_MID = crop_rel(EXT, 0, 150 / 700, 1, 600 / 700)
@@ -246,14 +246,24 @@ def girl(t, s):
 def cy_of(f): return lerp(520, 820, f)                   # centre of the content area: split panel / full screen
 F_BIG = MF(200, 150); F_CAP = MF(600, 26); F_TAG = MF(600, 28)
 
+VIDS = {}
+def vid_frame(name, u):                                  # Polina's walk-through clips (1280×720, 24 fps), u = 0..1
+    if name not in VIDS:
+        d = f"{TMP}/{name}"; os.makedirs(d, exist_ok=True)
+        if not glob.glob(d + "/*.jpg"):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", RC + name + ".mp4", "-q:v", "2", d + "/s_%04d.jpg"], check=True)
+        VIDS[name] = sorted(glob.glob(d + "/*.jpg"))
+    fs = VIDS[name]; return load(fs[min(len(fs) - 1, int(clamp(u) * (len(fs) - 1)))])
+INTRO_END = 5.45
+def intro_im(t): return vid_frame("seedance2", (t - T_IN) / (INTRO_END - T_IN - 0.15))   # v3: through the glass into the bedroom
 def sc_intro(t, f):                                      # «Esta es la CASA 74, la joya…»: the house photo, slow push
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    if t >= T_IN + 1.05: card(fr, EXT_WIDE, W / 2, 520, 960, 470, 1, 1.0 + 0.025 * prog(t, T_IN + 1.05, 4.5))
+    if t >= T_IN + 1.05: card(fr, intro_im(t), W / 2, 520, 960, 540, 1)
     return fr
 def intro_overlay(fr, t):                                # the card rises over Alena and glides into the panel
     if not (T_IN <= t < T_IN + 1.05): return
-    u = eio(prog(t, T_IN, 1.0)); w = int(lerp(900, 960, u)); h = int(w * 470 / 960)
-    card(fr, EXT_WIDE, W / 2, lerp(H + 150, 520, u), w, h, eo(prog(t, T_IN, 0.25)))
+    u = eio(prog(t, T_IN, 1.0)); w = int(lerp(900, 960, u)); h = int(w * 540 / 960)
+    card(fr, intro_im(t), W / 2, lerp(H + 150, 520, u), w, h, eo(prog(t, T_IN, 0.25)))
 
 def house_at(f, s=None, dz=2.35, extra=0.0, cy=None):
     s = s or lerp(40, 56, f); cy = cy if cy is not None else cy_of(f)
@@ -275,17 +285,10 @@ def sc_size(t, f):                                       # «74 metros cuadrados
     return fr
 
 T_LUZ = T("luz")
-SD = []
-def sd_frames():
-    d = TMP + "/sd1"; os.makedirs(d, exist_ok=True)
-    if not glob.glob(d + "/*.jpg"):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", RC + "seedance1.mp4", "-q:v", "2", d + "/s_%04d.jpg"], check=True)
-    SD[:] = sorted(glob.glob(d + "/*.jpg"))
 SC_INT = (12.05, 16.5)
 def sc_interior(t, f):                                   # «En su interior: un salón-comedor lleno de luz natural»: Polina's walk-through video
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    if not SD: sd_frames()
-    u = clamp((t - SC_INT[0]) / (SC_INT[1] - SC_INT[0] - 0.1)); im = load(SD[min(len(SD) - 1, int(u * (len(SD) - 1)))])
+    im = vid_frame("seedance1", (t - SC_INT[0]) / (SC_INT[1] - SC_INT[0] - 0.1))
     card(fr, im, W / 2, 820, 1000, 800, 1, 1.0)
     k = 0
     if k > 0:
@@ -336,7 +339,9 @@ def chip(label, ic=None, dark=True):
     if ic: im.alpha_composite(icon(ic, 34, BG if dark else INK), (18, 12))
     im.alpha_composite(t_, (22 + icw, (h - t_.height) // 2)); return im
 def sc_plan(t, f):                                       # «dormitorios, cocina, baño completo, climatización y tecnología inteligente»
-    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); x0, y0 = 40, 410
+    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); x0, y0 = 40, 290
+    kb = eo(prog(t, T_DOR - 0.05, 0.45)) * (1 - eio(prog(t, T_CLI - 0.05, 0.35)))
+    if kb > 0: card(fr, BED, W / 2, 1290 + (1 - kb) * 20, 1000, 480, kb, 1.0 + 0.04 * prog(t, T_DOR, 3.5), zc=(0.5, 0.55))
     put(fr, PLAN_SM, x0, y0 + (1 - eo(prog(t, 16.45, 0.5))) * 20, eo(prog(t, 16.45, 0.4)))
     def box(r): return (x0 + r[0] * PL_S, y0 + r[1] * PL_S, x0 + r[2] * PL_S, y0 + r[3] * PL_S)
     marks = [("bed", T_DOR - 0.1, "2 dormitorios"), ("kit", T_COC - 0.1, "Cocina"), ("bath", T_BAN - 0.1, "Baño")]
@@ -360,7 +365,7 @@ def sc_plan(t, f):                                       # «dormitorios, cocina
     for i, (ic, lab) in enumerate(labels):              # tecnología inteligente: 4 smart-home tiles under the plan
         k = eo(prog(t, T_TEC - 0.15 + i * 0.22, 0.45))
         if k <= 0: continue
-        tw_, th_ = 225, 190; cx = 40 + tw_ / 2 + i * (tw_ + 33); cy = 1330
+        tw_, th_ = 225, 190; cx = 40 + tw_ / 2 + i * (tw_ + 33); cy = 1290
         cc = Canvas(tw_, th_); cc.rrect([0, 0, tw_ - 1, th_ - 1], 22, fill=WHITE, outline=BEIGE, w=2); tile = cc.done()
         tile.alpha_composite(icon(ic, 72), ((tw_ - 72) // 2, 30)); lt = text(lab, F_CAP, INK); tile.alpha_composite(lt, ((tw_ - lt.width) // 2, 128))
         put(fr, tile, cx - tw_ / 2, cy - th_ / 2 + (1 - k) * 24, k)
@@ -388,10 +393,25 @@ def tile_base(lab):
     c = Canvas(TILE, TILE); c.rrect([0, 0, TILE - 1, TILE - 1], 28, fill=WHITE, outline=BEIGE, w=2); im = c.done()
     lt = text(lab, MF(600, 30), INK); im.alpha_composite(lt, ((TILE - lt.width) // 2, TILE - 62)); return im
 def v_sofa(t, k):
-    im = tile_base("Mobiliario"); o = iso_origin(TILE / 2, 200, 3.2, 3.0, 1.0, 62); c = Canvas(TILE, TILE)
-    for b in [(0, 0, 0, 3.0, 0.8, 0.9), (0, 0.8, 0, 0.7, 2.0, 0.6), (2.3, 0.8, 0, 0.7, 0.9, 0.6), (0.7, 0.8, 0, 1.6, 0.9, 0.42)]:
-        solid(c, o, 62, *b, a=k)
-    solid(c, o, 62, 1.2, 2.0, 0, 1.2, 0.8, 0.35, a=k, top=BEIGE, front=DBEIGE, side=(170, 150, 128))
+    im = tile_base("Mobiliario"); c = Canvas(TILE, TILE); L_ = 2.2
+    c.line([(40, 352), (430, 352)], DBEIGE, 1, 2)                                   # floor
+    x0, x1, yb = 70, 330, 330                                                         # sofa, front view
+    c.rrect([x0 + 18, 170, x1 - 18, 262], 22, fill=BEIGE, outline=INK, w=L_)          # back
+    for i in range(3):                                                                # back cushions
+        cx0 = x0 + 34 + i * 72; c.rrect([cx0, 182, cx0 + 66, 252], 16, fill=WHITE, outline=INK, w=1.8)
+    c.rrect([x0 + 18, 248, x1 - 18, 300], 14, fill=WHITE, outline=INK, w=L_)          # seat
+    c.rrect([x0, 205, x0 + 40, 312], 16, fill=BEIGE, outline=INK, w=L_)               # arms
+    c.rrect([x1 - 40, 205, x1, 312], 16, fill=BEIGE, outline=INK, w=L_)
+    c.rrect([x0 + 8, 300, x1 - 8, 318], 6, fill=DBEIGE, outline=INK, w=1.8)           # base
+    for x in (x0 + 22, x1 - 26): c.line([(x, 318), (x + 4, yb + 20)], INK, 1, 3)       # legs
+    c.rrect([x0 + 50, 212, x0 + 92, 246], 10, fill=DBEIGE, outline=INK, w=1.6)        # a pillow
+    c.rrect([352, 268, 412, 276], 3, fill=INK); c.line([(382, 276), (382, 350)], INK, 1, 2.4)   # side table + lamp
+    c.line([(368, 350), (396, 350)], INK, 1, 2.4); c.line([(382, 268), (382, 205)], INK, 1, 2)
+    c.poly([(360, 205), (404, 205), (396, 168), (368, 168)], WHITE); c.line([(360, 205), (404, 205), (396, 168), (368, 168), (360, 205)], INK, 1, 2)
+    c.d.ellipse([(355 * SS, 120 * SS), (409 * SS, 220 * SS)], fill=(255, 236, 205, int(70 * k)))   # warm light
+    c.rrect([24, 300, 58, 350], 6, fill=DBEIGE, outline=INK, w=1.8)                   # plant pot
+    for ang in (-50, -25, 0, 25, 50):
+        r = math.radians(ang - 90); c.line([(41, 300), (41 + math.cos(r) * 46, 300 + math.sin(r) * 60)], (96, 120, 80), 1, 3)
     im.alpha_composite(c.done()); return im
 def v_floor(t, t0):
     im = tile_base("Suelo radiante"); s = 60; o = iso_origin(TILE / 2, 215, 4.2, 3.2, 0.2, s); c = Canvas(TILE, TILE)
