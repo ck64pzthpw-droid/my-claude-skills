@@ -243,8 +243,8 @@ def seam(t):
 for j in JUMPS: assert all(seam(j + d) >= H - 1 for d in (-0.07, 0, 0.07)), j
 assert all(seam(x) >= H - 1 for x in np.arange(HAND[0], HAND[1], 0.03))
 # v8 (Polina): on «Personalízala a tu gusto» the picture softly dissolves to Alena full screen and back (no slide)
-PA = [(0, 1), (22.5, 1), (22.85, 0), (23.9, 0), (24.25, 1), (99, 1)]   # the ground over Alena
-CA = [(0, 1), (22.2, 1), (22.5, 0), (24.25, 0), (24.5, 1), (99, 1)]   # the picture on the ground: dip through the ground, no double exposure
+PA = [(0, 1), (22.5, 1), (22.85, 0), (23.9, 0), (24.25, 1), (41.95, 1), (42.25, 0), (99, 0)]   # the ground over Alena
+CA = [(0, 1), (22.2, 1), (22.5, 0), (24.25, 0), (24.5, 1), (41.7, 1), (41.95, 0), (99, 0)]   # the picture on the ground: dip through the ground, no double exposure
 def _kf(K, t):
     for (a0, v0), (a1, v1) in zip(K, K[1:]):
         if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
@@ -253,7 +253,7 @@ def panel_alpha(t):
     for (a0, v0), (a1, v1) in zip(PA, PA[1:]):
         if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
     return 1
-assert all(panel_alpha(j) >= 0.999 for j in JUMPS)
+assert all(panel_alpha(j) >= 0.999 for j in JUMPS[:4]) and panel_alpha(JUMPS[4]) >= 0.999
 def fullness(t): return clamp((seam(t) - P) / (H - P))
 
 # ---------------------------------------------------------------- Alena
@@ -600,29 +600,35 @@ def sc_recap(t, f):                                      # «con un precio fijo 
     return fr
 
 T_ESC = T("Escribe")
-def sc_cta(t, f):                                        # «Escribe CASA en comentarios»: a comment being typed
-    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); k = eo(prog(t, 42.45, 0.4))
-    bw, bh = 880, 190; x0 = (W - bw) / 2; y0 = 760 - bh / 2 + (1 - k) * 30; c = Canvas()
-    c.rrect([x0, y0, x0 + bw, y0 + bh], bh / 2, fill=WHITE, outline=BEIGE, w=2, a=k)
+def draw_bubble(fr, t, cy, k, dx=0.0):                           # the comment «CASA» being typed
+    if k <= 0: return
+    bw, bh = 880, 190; x0 = (W - bw) / 2 + dx; y0 = cy - bh / 2
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 10, x0 + bw, y0 + bh + 10], bh / 2, fill=(30, 25, 20, int(70 * k)))
+    fr.alpha_composite(sh.filter(ImageFilter.GaussianBlur(22)))          # a soft lift off her video, no hard shadow
+    c = Canvas(); c.rrect([x0, y0, x0 + bw, y0 + bh], bh / 2, fill=WHITE, outline=BEIGE, w=2, a=k)
     c.ell([x0 + 40, y0 + 45, x0 + 140, y0 + 145], fill=INK, a=k)
-    ax, ay = x0 + bw - 110, y0 + bh / 2; c.ell([ax - 45, ay - 45, ax + 45, ay + 45], fill=INK, a=k * eo(prog(t, T_ESC + 0.9, 0.3)))
-    c.poly([(ax - 16, ay - 22), (ax + 24, ay), (ax - 16, ay + 22), (ax - 8, ay)], BG, k * eo(prog(t, T_ESC + 0.9, 0.3)))
+    ks = k * eo(prog(t, T_ESC + 0.9, 0.3)); ax, ay = x0 + bw - 110, y0 + bh / 2
+    c.ell([ax - 45, ay - 45, ax + 45, ay + 45], fill=INK, a=ks); c.poly([(ax - 16, ay - 22), (ax + 24, ay), (ax - 16, ay + 22), (ax - 8, ay)], BG, ks)
     fr.alpha_composite(c.done())
-    wm = Image.open(HERE + "/refs/wr_logo_white.png").convert("RGBA"); lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS)
-    put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
+    wm = LOGO; lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS); put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
     n = int(clamp((t - T_ESC - 0.15) / 0.2, 0, 4)); s_ = "CASA"[:n]
-    caret = (int(t * 2.4) % 2 == 0) or 0 < n < 4
-    tt = text(s_ if s_ else " ", MF(700, 70), INK, 4); put(fr, tt, x0 + 175, y0 + bh / 2 - tt.height / 2, k if s_ else 0)
-    if caret and k > 0.5:
-        cx = x0 + 175 + (tt.width + 8 if s_ else 0); cc = Canvas(); cc.line([(cx, y0 + 58), (cx, y0 + bh - 58)], INK, 1, 3); fr.alpha_composite(cc.done())
-    hint = text("Escribe en comentarios", MF(500, 30), MUTE); put(fr, hint, W / 2 - hint.width / 2, y0 - 70, k)
-    return fr
+    if s_:
+        tt = text(s_, MF(700, 70), INK, 4); put(fr, tt, x0 + 175, y0 + bh / 2 - tt.height / 2, k); cx = x0 + 175 + tt.width + 8
+    else: cx = x0 + 175
+    if ((int(t * 2.4) % 2 == 0) or 0 < n < 4) and k > 0.5:
+        cc = Canvas(); cc.line([(cx, y0 + 58), (cx, y0 + bh - 58)], INK, k, 3); fr.alpha_composite(cc.done())
+# v9 (Polina): Alena full screen from «Escribe»; the comment flies in over her hand (42.3–43.0) as a distraction, types CASA, flies off
+CTA_IN, CTA_OUT = 41.95, 44.45
+def cta_overlay(fr, t):
+    if not (CTA_IN <= t < CTA_OUT + 0.5): return
+    u = prog(t, CTA_IN, 0.42); back = 1 + 1.6 * (u - 1) ** 3 + 0.6 * (u - 1) ** 2 if u < 1 else 1   # ease-out with a small overshoot
+    v = prog(t, CTA_OUT, 0.4); cy = lerp(H + 160, 680, back)                 # flies off to the right, away from the subtitles
+    draw_bubble(fr, t, cy, clamp(u * 3) * (1 - eio(clamp(v * 1.4 - 0.4))), dx=(v ** 2) * 1100)
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
           (16.5, 22.9, sc_plan, True, False), (23.9, 30.7, sc_custom, False, True),
-          (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
-          (42.4, 45.2, sc_cta, True, False)]
+          (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, False)]
 def panel(t):
     fr = Image.new("RGBA", (W, H), BG + (255,)); f = fullness(t)
     for t0, t1, fn, fi, fo in SCENES:
@@ -668,6 +674,7 @@ def compose(t):
         if ca < 0.999: pn = Image.blend(Image.new("RGBA", (W, H), BG + (255,)), pn, ca)
         fr.alpha_composite(alpha(pn.crop((0, 0, W, int(round(sm)))), pa), (0, 0))
     intro_overlay(fr, tv)
+    cta_overlay(fr, tv)
     fr.alpha_composite(WM, WM_POS)
     if sm <= P: cy = lerp(1450, P - 82, s)
     else: cy = lerp(1450, lerp(P - 95, sub_y(tv), fullness(tv)), pa)
