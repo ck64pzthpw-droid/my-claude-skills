@@ -79,10 +79,10 @@ def solid(c, o, s, x0, y0, z0, dx, dy, dz, a=1.0, top=WHITE, front=BEIGE, side=D
 
 HOUSE = (11.5, 6.45, 2.35)                               # CASA 74 (E70 Max) 11,5 × 6,45 × 2,35 m
 LEG = 0.35
-def house(c, o, s, k=1.0, a=1.0, fill=0.0, glass=0.0, facade=WHITE, z0=0.0, legs=True, dz=2.35, hidden=True):
+def house(c, o, s, k=1.0, a=1.0, fill=0.0, glass=0.0, facade=WHITE, z0=0.0, legs=True, dz=2.35, hidden=True, xo=0.0):
     """CASA 74 as line art: k draws the edges in, fill paints the faces, glass draws the panoramic glass wall on the front"""
     dx, dy = HOUSE[0], HOUSE[1]; zb = z0 + (LEG if legs else 0)
-    P = lambda x, y, z: iso(x, y, z + zb, o, s)
+    P = lambda x, y, z: iso(x + xo, y, z + zb, o, s)
     if fill > 0:
         side = tuple(int(v * 0.86) for v in facade)
         c.poly([P(0, 0, dz), P(dx, 0, dz), P(dx, dy, dz), P(0, dy, dz)], tuple(min(255, int(v * 1.0)) for v in facade), a * fill)
@@ -114,7 +114,7 @@ def house(c, o, s, k=1.0, a=1.0, fill=0.0, glass=0.0, facade=WHITE, z0=0.0, legs
         for x in (0.6, dx / 2, dx - 0.6):
             for y in (0.6, dy - 0.6):
                 if y < 1 and x < dx - 1: continue
-                p = iso(x, y, z0 + LEG, o, s); q = iso(x, y, z0, o, s); c.line([p, q], INK, a * clamp(k * 2 - 1), 3.0)
+                p = iso(x + xo, y, z0 + LEG, o, s); q = iso(x + xo, y, z0, o, s); c.line([p, q], INK, a * clamp(k * 2 - 1), 3.0)
 def dim(fr, p0, p1, off, label, k, f=None, a=1.0):
     """dimension line parallel to p0-p1, shifted by off, label in an ink pill"""
     if k <= 0: return
@@ -243,8 +243,8 @@ def seam(t):
 for j in JUMPS: assert all(seam(j + d) >= H - 1 for d in (-0.07, 0, 0.07)), j
 assert all(seam(x) >= H - 1 for x in np.arange(HAND[0], HAND[1], 0.03))
 # v8 (Polina): on «Personalízala a tu gusto» the picture softly dissolves to Alena full screen and back (no slide)
-PA = [(0, 1), (22.5, 1), (22.85, 0), (23.9, 0), (24.25, 1), (41.95, 1), (42.25, 0), (99, 0)]   # the ground over Alena
-CA = [(0, 1), (22.2, 1), (22.5, 0), (24.25, 0), (24.5, 1), (41.7, 1), (41.95, 0), (99, 0)]   # the picture on the ground: dip through the ground, no double exposure
+PA = [(0, 1), (22.5, 1), (22.85, 0), (23.9, 0), (24.25, 1), (99, 1)]   # the ground over Alena
+CA = [(0, 1), (22.2, 1), (22.5, 0), (24.25, 0), (24.5, 1), (99, 1)]   # the picture on the ground: dip through the ground, no double exposure
 def _kf(K, t):
     for (a0, v0), (a1, v1) in zip(K, K[1:]):
         if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
@@ -253,7 +253,7 @@ def panel_alpha(t):
     for (a0, v0), (a1, v1) in zip(PA, PA[1:]):
         if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
     return 1
-assert all(panel_alpha(j) >= 0.999 for j in JUMPS[:4]) and panel_alpha(JUMPS[4]) >= 0.999
+assert all(panel_alpha(j) >= 0.999 for j in JUMPS)
 def fullness(t): return clamp((seam(t) - P) / (H - P))
 
 # ---------------------------------------------------------------- Alena
@@ -509,17 +509,55 @@ def sc_custom(t, f):                                     # «fachada, mobiliario
 
 T_NEC, T_SEG, T_DUP = T("Necesitas"), T("segunda"), T("duplica")
 F_NUM = MF(200, 140)
+OFF2 = 5.0                                               # v11 (Polina): the 2nd floor sits like a «Г», shifted back along the house, on a V-strut
+def terrace(c, o, s, z, k, front=False):                 # roof terrace on the free part of the 1st floor (right end)
+    if k <= 0: return
+    dx, dy = HOUSE[0], HOUSE[1]; P = lambda x, y, zz: iso(x, y, z + zz, o, s)
+    x0, x1, y0, y1, rh = dx - OFF2 + 0.05, dx - 0.25, 0.25, dy - 0.25, 1.0
+    def rail(a_, b_):
+        c.poly([P(*a_, 0.03), P(*b_, 0.03), P(*b_, rh), P(*a_, rh)], (170, 200, 205), k * 0.3)
+        c.line([P(*a_, rh), P(*b_, rh)], INK, k, 2.2); c.line([P(*b_, 0.03), P(*b_, rh)], INK, k * 0.8, 1.6)
+    if front:
+        rail((x0, y1), (x1, y1)); rail((x1, y0), (x1, y1)); return
+    c.poly([P(x0, y0, 0.03), P(x1, y0, 0.03), P(x1, y1, 0.03), P(x0, y1, 0.03)], (214, 196, 172), k)
+    for i in range(1, 9):                                # deck boards
+        yy = lerp(y0, y1, i / 9); c.line([P(x0, yy, 0.03), P(x1, yy, 0.03)], (190, 170, 145), k * 0.8, 1.2)
+    rail((x0, y0), (x1, y0))
+    for cx_ in (x0 + 0.8, x0 + 2.5):                     # two lounge chairs facing the view
+        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 1.3, 0.42, a=k, lw=1.4)
+        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 0.25, 0.9, a=k, lw=1.4)
+    ux, uy = x0 + 2.2, y0 + 1.6                          # parasol
+    c.line([P(ux, uy, 0.03), P(ux, uy, 2.2)], INK, k, 2.2)
+    rim = [P(ux + 1.4 * math.cos(a_), uy + 1.4 * math.sin(a_), 1.85) for a_ in np.linspace(0, 2 * math.pi, 25)]
+    top_ = P(ux, uy, 2.35); c.poly(rim, (236, 226, 210), k)
+    for q in rim[::3]: c.line([top_, q], (200, 185, 165), k, 1.2)
+    c.line(rim, INK, k, 1.8)
+def strut(c, o, s, k, zt):                               # white V-strut under the overhang
+    if k <= 0: return
+    x0, y0 = -OFF2 + 2.4, HOUSE[1] - 0.7; base = iso(x0, y0, 0, o, s)
+    c.poly([iso(x0 - 0.5 + 0.5 * math.cos(a_) * 1.4, y0 + 0.5 * math.sin(a_) * 1.4, 0, o, s) for a_ in np.linspace(0, 2 * math.pi, 16)], (60, 50, 40), 0.12 * k)
+    for tx in (x0 - 1.8, x0 + 1.8):
+        tp = iso(tx, y0, zt, o, s); bt = (lerp(tp[0], base[0], k), lerp(tp[1], base[1], k))
+        c.line([tp, bt], INK, 1, 13); c.line([tp, bt], WHITE, 1, 8)
 def sc_floor2(t, f):                                     # «¿Necesitas más espacio? Añade una segunda planta y duplica su superficie»
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); kin = eo(prog(t, 30.7, 0.4))
-    s = lerp(36, 48, f); cy = lerp(580, 860, f) + (1 - eio(prog(t, T_SEG - 0.3, 0.8))) * lerp(60, 80, f) * f
-    o = iso_origin(W / 2, cy, HOUSE[0], HOUSE[1], 2 * HOUSE[2] + LEG, s)
-    k2 = eo(prog(t, T_SEG - 0.1, 0.9)); c = Canvas()
+    k2 = eo(prog(t, T_SEG - 0.1, 0.9)); m = eio(prog(t, T_SEG - 0.3, 0.9))   # the frame widens as the 2nd floor comes in
+    span = lerp(HOUSE[0], HOUSE[0] + OFF2, m)
+    s = lerp(36, lerp(48, 36, m), f); cy = lerp(580, 860, f) + (1 - m) * lerp(60, 80, f) * f
+    o = iso_origin(W / 2, cy, span, HOUSE[1], 2 * HOUSE[2] + LEG, s); sh = (span - HOUSE[0])
+    o = (o[0] + sh * C30 * s, o[1] + sh * 0.5 * s)        # the box now starts at x = -OFF2
+    zr = LEG + HOUSE[2]; c = Canvas()
+    c.poly([iso(-0.3, -0.3, 0, o, s), iso(HOUSE[0] + 0.3, -0.3, 0, o, s), iso(HOUSE[0] + 0.3, HOUSE[1] + 0.3, 0, o, s), iso(-0.3, HOUSE[1] + 0.3, 0, o, s)], (60, 50, 40), 0.08 * kin)
     house(c, o, s, 1, kin, fill=1.0, glass=1.0, hidden=False)
+    terrace(c, o, s, zr, eo(prog(t, T_SEG + 0.6, 0.6)))
     if k2 > 0:
-        house(c, o, s, 1, k2, fill=1.0, glass=1.0, z0=LEG + HOUSE[2] + (1 - k2) * 4.0, legs=False, hidden=False)
+        strut(c, o, s, eo(prog(t, T_SEG + 0.5, 0.5)), zr)
+        house(c, o, s, 1, k2, fill=1.0, glass=1.0, z0=zr + (1 - k2) * 4.0, legs=False, hidden=False, xo=-OFF2)
+    terrace(c, o, s, zr, eo(prog(t, T_SEG + 0.6, 0.6)), front=True)
     fr.alpha_composite(c.done())
     if k2 >= 1:
-        dim(fr, iso(HOUSE[0], 0, LEG, o, s), iso(HOUSE[0], 0, LEG + 2 * HOUSE[2], o, s), (C30 * 60, -35), "2 plantas", prog(t, T_SEG + 0.9, 0.8))
+        dim(fr, iso(HOUSE[0], 0, LEG, o, s), iso(HOUSE[0], 0, zr, o, s), (C30 * 60, -35), "1ª planta", prog(t, T_SEG + 0.9, 0.6))
+        dim(fr, iso(-OFF2, HOUSE[1], zr, o, s), iso(-OFF2, HOUSE[1], zr + HOUSE[2], o, s), (-C30 * 60, -35), "2ª planta", prog(t, T_SEG + 1.1, 0.6))
     kd = eo(prog(t, T_DUP - 0.1, 0.5))
     if kd > 0 and f > 0.5:
         u = eio(prog(t, T_DUP + 0.1, 0.9)); n = int(round(lerp(74, 148, u)))
@@ -600,35 +638,29 @@ def sc_recap(t, f):                                      # «con un precio fijo 
     return fr
 
 T_ESC = T("Escribe")
-def draw_bubble(fr, t, cy, k, dx=0.0):                           # the comment «CASA» being typed
-    if k <= 0: return
-    bw, bh = 880, 190; x0 = (W - bw) / 2 + dx; y0 = cy - bh / 2
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([x0, y0 + 10, x0 + bw, y0 + bh + 10], bh / 2, fill=(30, 25, 20, int(70 * k)))
-    fr.alpha_composite(sh.filter(ImageFilter.GaussianBlur(22)))          # a soft lift off her video, no hard shadow
-    c = Canvas(); c.rrect([x0, y0, x0 + bw, y0 + bh], bh / 2, fill=WHITE, outline=BEIGE, w=2, a=k)
+def sc_cta(t, f):                                        # «Escribe CASA en comentarios»: a comment being typed
+    fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); k = eo(prog(t, 42.45, 0.4))
+    bw, bh = 880, 190; x0 = (W - bw) / 2; y0 = 760 - bh / 2 + (1 - k) * 30; c = Canvas()
+    c.rrect([x0, y0, x0 + bw, y0 + bh], bh / 2, fill=WHITE, outline=BEIGE, w=2, a=k)
     c.ell([x0 + 40, y0 + 45, x0 + 140, y0 + 145], fill=INK, a=k)
-    ks = k * eo(prog(t, T_ESC + 0.9, 0.3)); ax, ay = x0 + bw - 110, y0 + bh / 2
-    c.ell([ax - 45, ay - 45, ax + 45, ay + 45], fill=INK, a=ks); c.poly([(ax - 16, ay - 22), (ax + 24, ay), (ax - 16, ay + 22), (ax - 8, ay)], BG, ks)
+    ax, ay = x0 + bw - 110, y0 + bh / 2; c.ell([ax - 45, ay - 45, ax + 45, ay + 45], fill=INK, a=k * eo(prog(t, T_ESC + 0.9, 0.3)))
+    c.poly([(ax - 16, ay - 22), (ax + 24, ay), (ax - 16, ay + 22), (ax - 8, ay)], BG, k * eo(prog(t, T_ESC + 0.9, 0.3)))
     fr.alpha_composite(c.done())
-    wm = LOGO; lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS); put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
+    wm = Image.open(HERE + "/refs/wr_logo_white.png").convert("RGBA"); lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS)
+    put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
     n = int(clamp((t - T_ESC - 0.15) / 0.2, 0, 4)); s_ = "CASA"[:n]
-    if s_:
-        tt = text(s_, MF(700, 70), INK, 4); put(fr, tt, x0 + 175, y0 + bh / 2 - tt.height / 2, k); cx = x0 + 175 + tt.width + 8
-    else: cx = x0 + 175
-    if ((int(t * 2.4) % 2 == 0) or 0 < n < 4) and k > 0.5:
-        cc = Canvas(); cc.line([(cx, y0 + 58), (cx, y0 + bh - 58)], INK, k, 3); fr.alpha_composite(cc.done())
-# v9 (Polina): Alena full screen from «Escribe»; the comment flies in over her hand (42.3–43.0) as a distraction, types CASA, flies off
-CTA_IN, CTA_OUT = 41.95, 44.45
-def cta_overlay(fr, t):
-    if not (CTA_IN <= t < CTA_OUT + 0.5): return
-    u = prog(t, CTA_IN, 0.42); back = 1 + 1.6 * (u - 1) ** 3 + 0.6 * (u - 1) ** 2 if u < 1 else 1   # ease-out with a small overshoot
-    v = prog(t, CTA_OUT, 0.4); cy = lerp(H + 160, H/2, back)                 # flies off to the right, away from the subtitles
-    draw_bubble(fr, t, cy, clamp(u * 3) * (1 - eio(clamp(v * 1.4 - 0.4))), dx=(v ** 2) * 1100)
+    caret = (int(t * 2.4) % 2 == 0) or 0 < n < 4
+    tt = text(s_ if s_ else " ", MF(700, 70), INK, 4); put(fr, tt, x0 + 175, y0 + bh / 2 - tt.height / 2, k if s_ else 0)
+    if caret and k > 0.5:
+        cx = x0 + 175 + (tt.width + 8 if s_ else 0); cc = Canvas(); cc.line([(cx, y0 + 58), (cx, y0 + bh - 58)], INK, 1, 3); fr.alpha_composite(cc.done())
+    hint = text("Escribe en comentarios", MF(500, 30), MUTE); put(fr, hint, W / 2 - hint.width / 2, y0 - 70, k)
+    return fr
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
           (16.5, 22.9, sc_plan, True, False), (23.9, 30.7, sc_custom, False, True),
-          (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, False)]
+          (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
+          (42.4, 45.2, sc_cta, True, False)]
 def panel(t):
     fr = Image.new("RGBA", (W, H), BG + (255,)); f = fullness(t)
     for t0, t1, fn, fi, fo in SCENES:
@@ -674,7 +706,6 @@ def compose(t):
         if ca < 0.999: pn = Image.blend(Image.new("RGBA", (W, H), BG + (255,)), pn, ca)
         fr.alpha_composite(alpha(pn.crop((0, 0, W, int(round(sm)))), pa), (0, 0))
     intro_overlay(fr, tv)
-    cta_overlay(fr, tv)
     fr.alpha_composite(WM, WM_POS)
     if sm <= P: cy = lerp(1450, P - 82, s)
     else: cy = lerp(1450, lerp(P - 95, sub_y(tv), fullness(tv)), pa)
