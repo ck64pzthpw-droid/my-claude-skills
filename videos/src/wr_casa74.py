@@ -523,15 +523,15 @@ def terrace(c, o, s, z, k, front=False):                 # roof terrace on the f
     for i in range(1, 9):                                # deck boards
         yy = lerp(y0, y1, i / 9); c.line([P(x0, yy, 0.03), P(x1, yy, 0.03)], (190, 170, 145), k * 0.8, 1.2)
     rail((x0, y0), (x1, y0))
-    for cx_ in (x0 + 0.8, x0 + 2.5):                     # two lounge chairs facing the view
-        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 1.3, 0.42, a=k, lw=1.4)
-        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 0.25, 0.9, a=k, lw=1.4)
-    ux, uy = x0 + 2.2, y0 + 1.6                          # parasol
+    ux, uy = x1 - 1.3, y0 + 1.4                          # parasol
     c.line([P(ux, uy, 0.03), P(ux, uy, 2.2)], INK, k, 2.2)
-    rim = [P(ux + 1.4 * math.cos(a_), uy + 1.4 * math.sin(a_), 1.85) for a_ in np.linspace(0, 2 * math.pi, 25)]
+    rim = [P(ux + 1.1 * math.cos(a_), uy + 1.1 * math.sin(a_), 1.85) for a_ in np.linspace(0, 2 * math.pi, 25)]
     top_ = P(ux, uy, 2.35); c.poly(rim, (236, 226, 210), k)
     for q in rim[::3]: c.line([top_, q], (200, 185, 165), k, 1.2)
     c.line(rim, INK, k, 1.8)
+    for cx_ in (x0 + 0.8, x0 + 2.5):                     # two lounge chairs facing the view
+        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 1.3, 0.42, a=k, lw=1.4)
+        solid(c, o, s, cx_, y1 - 2.2, z + 0.03, 1.1, 0.25, 0.9, a=k, lw=1.4)
 def strut(c, o, s, k, zt):                               # white V-strut under the overhang
     if k <= 0: return
     x0, y0 = -OFF2 + 2.4, HOUSE[1] - 0.7; base = iso(x0, y0, 0, o, s)
