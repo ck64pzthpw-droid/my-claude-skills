@@ -614,6 +614,14 @@ def end_frame(t):
         put(im, lg, (W - lg.width) / 2, (H - lg.height) / 2, lk)
     return im.convert("RGB")
 
+# v5 (Polina): on full-screen visuals the subtitles sit right under the picture, not at the bottom; they glide between places
+SUB_Y = [(0, 1510), (T_ELE + 0.2, 1510), (T_ELE + 0.6, 1230), (12.0, 1230), (12.3, 1310), (16.4, 1310), (16.7, 1630),
+         (T_CLI - 0.1, 1630), (T_CLI + 0.3, 1370), (22.9, 1370), (24.0, 1410), (30.6, 1410), (30.9, 1580), (35.3, 1580),
+         (35.6, 1420), (40.4, 1420), (40.7, 1230), (42.35, 1230), (42.65, 960), (99, 960)]
+def sub_y(t):
+    for (a0, v0), (a1, v1) in zip(SUB_Y, SUB_Y[1:]):
+        if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
+    return 960
 def compose(t):
     if t >= VID_END + 0.6: return end_frame(t)
     tv = min(t, VID_END); sm = seam(tv)
@@ -623,7 +631,7 @@ def compose(t):
     intro_overlay(fr, tv)
     fr.alpha_composite(WM, WM_POS)
     if sm <= P: cy = lerp(1450, P - 95, s)
-    else: cy = lerp(P - 95, 1660, fullness(tv))
+    else: cy = lerp(P - 95, sub_y(tv), fullness(tv))
     dark = clamp((sm - 0.35 * P) / (0.4 * P)); subs(fr, tv, cy, dark)
     fr = fr.convert("RGB")
     if t > VID_END: fr = Image.blend(fr, end_frame(t), eio(prog(t, VID_END, 0.6)))
