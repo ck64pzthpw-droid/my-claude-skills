@@ -234,8 +234,7 @@ def subs(fr, t, cy, dark):
 # ---------------------------------------------------------------- layout: seam = bottom edge of the visual panel (0 Alena full, P split, H visual full)
 P = 1000
 T_IN = T("CASA") - 0.05
-SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.85, 0), (24.05, 0), (24.45, H), (24.7, H), (25.05, P), (30.35, P), (30.7, H),
-        (44.6, H), (45.05, 0), (99, 0)]
+SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (44.6, H), (45.05, 0), (99, 0)]
 JUMPS = [8.17, 16.37, 24.57, 32.77, 38.33]; HAND = (42.25, 43.05)
 def seam(t):
     for (a0, v0), (a1, v1) in zip(SEAM, SEAM[1:]):
@@ -243,6 +242,18 @@ def seam(t):
     return 0
 for j in JUMPS: assert all(seam(j + d) >= H - 1 for d in (-0.07, 0, 0.07)), j
 assert all(seam(x) >= H - 1 for x in np.arange(HAND[0], HAND[1], 0.03))
+# v8 (Polina): on «Personalízala a tu gusto» the picture softly dissolves to Alena full screen and back (no slide)
+PA = [(0, 1), (22.5, 1), (22.85, 0), (23.9, 0), (24.25, 1), (99, 1)]   # the ground over Alena
+CA = [(0, 1), (22.2, 1), (22.5, 0), (24.25, 0), (24.5, 1), (99, 1)]   # the picture on the ground: dip through the ground, no double exposure
+def _kf(K, t):
+    for (a0, v0), (a1, v1) in zip(K, K[1:]):
+        if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
+    return 1
+def panel_alpha(t):
+    for (a0, v0), (a1, v1) in zip(PA, PA[1:]):
+        if a0 <= t <= a1: return lerp(v0, v1, eio((t - a0) / (a1 - a0)))
+    return 1
+assert all(panel_alpha(j) >= 0.999 for j in JUMPS)
 def fullness(t): return clamp((seam(t) - P) / (H - P))
 
 # ---------------------------------------------------------------- Alena
@@ -487,7 +498,7 @@ def sc_custom(t, f):                                     # «fachada, mobiliario
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     items = [(v_fach, T_FAC), (v_sofa, T_MOB), (v_floor, T_SUE), (v_proj, T_PRO)]
     for i, (fn, ts) in enumerate(items):
-        k = eo(prog(t, ts - 0.2, 0.45)) if i else eo(prog(t, 24.25, 0.45))
+        k = eo(prog(t, ts - 0.2, 0.45)) if i else eo(prog(t, 24.0, 0.45))
         if k <= 0: continue
         im = fn(t, k) if fn is v_sofa else fn(t, ts)
         sc = lerp(292 / TILE, 1.0, f); ts_ = int(TILE * sc); gap = lerp(16, 30, f)
@@ -609,7 +620,7 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
-          (16.5, 22.85, sc_plan, True, False), (24.05, 30.7, sc_custom, True, True),
+          (16.5, 22.9, sc_plan, True, False), (23.9, 30.7, sc_custom, False, True),
           (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
           (42.4, 45.2, sc_cta, True, False)]
 def panel(t):
@@ -651,14 +662,16 @@ def sub_y(t):
 def compose(t):
     if t >= VID_END + 0.6: return end_frame(t)
     tv = min(t, VID_END); sm = seam(tv)
-    s = clamp(sm / P); fr = girl(tv, s).convert("RGBA")
-    if sm > 0.5:
-        pn = panel(tv); fr.alpha_composite(pn.crop((0, 0, W, int(round(sm)))), (0, 0))
+    pa = panel_alpha(tv); s = clamp(sm / P) if pa >= 0.999 else 0.0; fr = girl(tv, s).convert("RGBA")
+    if sm > 0.5 and pa > 0.001:
+        pn = panel(tv); ca = _kf(CA, tv)
+        if ca < 0.999: pn = Image.blend(Image.new("RGBA", (W, H), BG + (255,)), pn, ca)
+        fr.alpha_composite(alpha(pn.crop((0, 0, W, int(round(sm)))), pa), (0, 0))
     intro_overlay(fr, tv)
     fr.alpha_composite(WM, WM_POS)
     if sm <= P: cy = lerp(1450, P - 82, s)
-    else: cy = lerp(P - 95, sub_y(tv), fullness(tv))
-    dark = clamp((sm - 0.35 * P) / (0.4 * P)); subs(fr, tv, cy, dark)
+    else: cy = lerp(1450, lerp(P - 95, sub_y(tv), fullness(tv)), pa)
+    dark = clamp((sm - 0.35 * P) / (0.4 * P)) * clamp((pa - 0.3) / 0.4); subs(fr, tv, cy, dark)
     fr = fr.convert("RGB")
     if t > VID_END: fr = Image.blend(fr, end_frame(t), eio(prog(t, VID_END, 0.6)))
     return fr
@@ -673,8 +686,11 @@ def make_sfx(path):
     add(LOGO_T, L.sfx_boom(), -12); add(LOGO_T + 0.05, L.sfx_shimmer(), -24)
     with wave.open(path, "wb") as f:
         f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((np.clip(total, -1, 1) * 32767).astype("<i2").tobytes())
-MUSIC = RC + "music_jazz.mp3"                            # v6 (Polina): quiet jazz «Smoothest Blue – Beck and Call»; ~24 dB under the voice
+MUSIC = None                                             # v8: music off (Polina 09.12); jazz kept in refs/c74/music_jazz.mp3
+_MUSIC_JAZZ = RC + "music_jazz.mp3"                            # v6 (Polina): quiet jazz «Smoothest Blue – Beck and Call»; ~24 dB under the voice
 def make_music(path):
+    if not MUSIC:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", str(TOTAL), path], check=True); return
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", MUSIC, "-t", str(TOTAL), "-af",
                     f"aresample=44100,aformat=channel_layouts=stereo,volume=-20dB,afade=t=in:d=0.8,afade=t=out:st={TOTAL - 2.2:.2f}:d=2.2", path], check=True)
 def remux(video, out):                                   # new sound on an already rendered picture
