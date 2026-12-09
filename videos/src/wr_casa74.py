@@ -133,7 +133,7 @@ def pill(s, f, fg, bg, pad=(20, 11)):
 
 # ---------------------------------------------------------------- photos
 def load(p): return Image.open(p).convert("RGB")
-EXT = load(RC + "ext_olivos.png"); BED = load(RC + "int_dormitorio.png"); INT = load(RC + "int_salon.png"); PLAN = Image.open(RC + "plan_3d.png").convert("RGBA")
+EXT = load(RC + "ext_olivos.png"); BED = load(RC + "int_dormitorio.png"); BED2 = load(RC + "int_dormitorio2.png"); INT = load(RC + "int_salon.png"); PLAN = Image.open(RC + "plan_3d.png").convert("RGBA")
 def crop_rel(im, x0, y0, x1, y1): w, h = im.size; return im.crop((int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)))
 EXT_WIDE = crop_rel(EXT, 0, 200 / 700, 1, 543 / 700)    # the whole house, sky and gravel trimmed (never crop the house)
 EXT_MID = crop_rel(EXT, 0, 150 / 700, 1, 600 / 700)
@@ -215,7 +215,7 @@ def subs(fr, t, cy, dark):
 P = 1000
 T_IN = T("CASA") - 0.05
 SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.85, 0), (24.05, 0), (24.45, H),
-        (43.65, H), (44.1, 0), (99, 0)]
+        (44.6, H), (45.05, 0), (99, 0)]
 JUMPS = [8.17, 16.37, 24.57, 32.77, 38.33]; HAND = (42.25, 43.05)
 def seam(t):
     for (a0, v0), (a1, v1) in zip(SEAM, SEAM[1:]):
@@ -344,7 +344,11 @@ def chip(label, ic=None, dark=True):
 def sc_plan(t, f):                                       # «dormitorios, cocina, baño completo, climatización y tecnología inteligente»
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0)); x0, y0 = 40, 290
     kb = eo(prog(t, T_DOR - 0.05, 0.45)) * (1 - eio(prog(t, T_CLI - 0.05, 0.35)))
-    if kb > 0: card(fr, BED, W / 2, 1300 + (1 - kb) * 20, 1000, 480, kb, 1.0 + 0.04 * prog(t, T_DOR, 3.5), zc=(0.5, 0.55))
+    T_SW = (T_DOR + T_CLI) / 2                            # v5: the main bedroom, then the second one (Polina's two renders)
+    if kb > 0:
+        ka = 1 - eio(prog(t, T_SW - 0.2, 0.2)); k2 = eio(prog(t, T_SW, 0.25))
+        if ka > 0: card(fr, BED, W / 2, 1300 + (1 - kb) * 20, 1000, 480, kb * ka, 1.0 + 0.04 * prog(t, T_DOR, 3.5), zc=(0.5, 0.55))
+        if k2 > 0: card(fr, BED2, W / 2, 1300, 1000, 480, kb * k2, 1.0 + 0.04 * prog(t, T_SW, 2.5), zc=(0.45, 0.55))
     put(fr, PLAN_SM, x0, y0 + (1 - eo(prog(t, 16.45, 0.5))) * 20, eo(prog(t, 16.45, 0.4)))
     def box(r): return (x0 + r[0] * PL_S, y0 + r[1] * PL_S, x0 + r[2] * PL_S, y0 + r[3] * PL_S)
     marks = [("bed", T_DOR - 0.1, "2 dormitorios"), ("kit", T_COC - 0.1, "Cocina"), ("bath", T_BAN - 0.1, "Baño")]
@@ -573,7 +577,7 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
     fr.alpha_composite(c.done())
     wm = Image.open(HERE + "/refs/wr_logo_white.png").convert("RGBA"); lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS)
     put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
-    n = int(clamp((t - T_ESC - 0.15) / 0.13, 0, 4)); s_ = "CASA"[:n]
+    n = int(clamp((t - T_ESC - 0.15) / 0.2, 0, 4)); s_ = "CASA"[:n]
     caret = (int(t * 2.4) % 2 == 0) or 0 < n < 4
     tt = text(s_ if s_ else " ", MF(700, 70), INK, 4); put(fr, tt, x0 + 175, y0 + bh / 2 - tt.height / 2, k if s_ else 0)
     if caret and k > 0.5:
@@ -585,7 +589,7 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
           (16.5, 22.85, sc_plan, True, False), (24.05, 30.7, sc_custom, True, True),
           (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
-          (42.4, 44.2, sc_cta, True, False)]
+          (42.4, 45.2, sc_cta, True, False)]
 def panel(t):
     fr = Image.new("RGBA", (W, H), BG + (255,)); f = fullness(t)
     for t0, t1, fn, fi, fo in SCENES:
@@ -653,10 +657,12 @@ def _frame(i):
 def run(out):
     import shutil; shutil.rmtree(TMP + "/out", ignore_errors=True); os.makedirs(TMP + "/out", exist_ok=True)
     extract(); sfx = TMP + "/sfx.wav"; make_sfx(sfx)
+    import music; mus = TMP + "/music.wav"; music.write(mus, TOTAL, LOGO_T + 0.6)   # v5 (Polina): quiet lounge bed, ~5 % under the voice
     with Pool(os.cpu_count()) as pool: pool.map(_frame, range(int(round(TOTAL * FPS))), chunksize=4)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{TMP}/out/%04d.jpg", "-i", SRC, "-i", sfx,
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{TMP}/out/%04d.jpg", "-i", SRC, "-i", sfx, "-i", mus,
         "-filter_complex", "[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[v];[2:a]aresample=44100[s];"
-        "[v][s]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.84:level=false,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
+        "[3:a]aresample=44100,volume=-19dB[m];"
+        "[v][s][m]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.84:level=false,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
         "-map", "0:v", "-map", "[a]", "-t", str(TOTAL), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-level", "4.1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], check=True)
