@@ -671,17 +671,27 @@ def make_sfx(path):
     add(LOGO_T, L.sfx_boom(), -12); add(LOGO_T + 0.05, L.sfx_shimmer(), -24)
     with wave.open(path, "wb") as f:
         f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((np.clip(total, -1, 1) * 32767).astype("<i2").tobytes())
+MUSIC = RC + "music_jazz.mp3"                            # v6 (Polina): quiet jazz «Smoothest Blue – Beck and Call»; ~24 dB under the voice
+def make_music(path):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", MUSIC, "-t", str(TOTAL), "-af",
+                    f"aresample=44100,aformat=channel_layouts=stereo,volume=-20dB,afade=t=in:d=0.8,afade=t=out:st={TOTAL - 2.2:.2f}:d=2.2", path], check=True)
+def remux(video, out):                                   # new sound on an already rendered picture
+    sfx = TMP + "/sfx.wav"; make_sfx(sfx); mus = TMP + "/music.wav"; make_music(mus)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", SRC, "-i", sfx, "-i", mus, "-filter_complex",
+        "[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[v];[2:a]aresample=44100[s];[3:a]aresample=44100[m];"
+        "[v][s][m]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.84:level=false,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
+        "-map", "0:v", "-map", "[a]", "-t", str(TOTAL), "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], check=True)
 def _frame(i):
     if not GIRL: extract()
     p = f"{TMP}/out/{i:04d}.jpg"; compose(i / FPS).save(p, quality=94, subsampling=0); return p
 def run(out):
     import shutil; shutil.rmtree(TMP + "/out", ignore_errors=True); os.makedirs(TMP + "/out", exist_ok=True)
     extract(); sfx = TMP + "/sfx.wav"; make_sfx(sfx)
-    import music; mus = TMP + "/music.wav"; music.write(mus, TOTAL, LOGO_T + 0.6)   # v5 (Polina): quiet lounge bed, ~5 % under the voice
+    mus = TMP + "/music.wav"; make_music(mus)
     with Pool(os.cpu_count()) as pool: pool.map(_frame, range(int(round(TOTAL * FPS))), chunksize=4)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{TMP}/out/%04d.jpg", "-i", SRC, "-i", sfx, "-i", mus,
         "-filter_complex", "[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[v];[2:a]aresample=44100[s];"
-        "[3:a]aresample=44100,volume=-19dB[m];"
+        "[3:a]aresample=44100[m];"
         "[v][s][m]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.84:level=false,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
         "-map", "0:v", "-map", "[a]", "-t", str(TOTAL), "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-level", "4.1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -689,6 +699,7 @@ def run(out):
 
 if __name__ == "__main__":
     if sys.argv[1] == "full": run(sys.argv[2])
+    elif sys.argv[1] == "remux": remux(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "words": print("\n".join(f"{a:6.2f} {w}" for w, a, b in WORDS))
     else:
         extract()
