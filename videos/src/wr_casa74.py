@@ -622,7 +622,7 @@ CTA_IN, CTA_OUT = 41.95, 44.45
 def cta_overlay(fr, t):
     if not (CTA_IN <= t < CTA_OUT + 0.5): return
     u = prog(t, CTA_IN, 0.42); back = 1 + 1.6 * (u - 1) ** 3 + 0.6 * (u - 1) ** 2 if u < 1 else 1   # ease-out with a small overshoot
-    v = prog(t, CTA_OUT, 0.4); cy = lerp(H + 160, 680, back)                 # flies off to the right, away from the subtitles
+    v = prog(t, CTA_OUT, 0.4); cy = lerp(H + 160, H/2, back)                 # flies off to the right, away from the subtitles
     draw_bubble(fr, t, cy, clamp(u * 3) * (1 - eio(clamp(v * 1.4 - 0.4))), dx=(v ** 2) * 1100)
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
