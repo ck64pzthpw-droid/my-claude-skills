@@ -214,7 +214,7 @@ def subs(fr, t, cy, dark):
 # ---------------------------------------------------------------- layout: seam = bottom edge of the visual panel (0 Alena full, P split, H visual full)
 P = 1000
 T_IN = T("CASA") - 0.05
-SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.8, P), (24.1, P), (24.45, H),
+SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.85, 0), (24.05, 0), (24.45, H),
         (43.65, H), (44.1, 0), (99, 0)]
 JUMPS = [8.17, 16.37, 24.57, 32.77, 38.33]; HAND = (42.25, 43.05)
 def seam(t):
@@ -463,7 +463,7 @@ def sc_custom(t, f):                                     # «fachada, mobiliario
     fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     items = [(v_fach, T_FAC), (v_sofa, T_MOB), (v_floor, T_SUE), (v_proj, T_PRO)]
     for i, (fn, ts) in enumerate(items):
-        k = eo(prog(t, ts - 0.2, 0.45)) if i else eo(prog(t, 24.3, 0.45))
+        k = eo(prog(t, ts - 0.2, 0.45)) if i else eo(prog(t, 24.25, 0.45))
         if k <= 0: continue
         im = fn(t, k) if fn is v_sofa else fn(t, ts)
         cx = W / 2 + (i % 2 - 0.5) * (TILE + 30); cy = 590 + (i // 2) * (TILE + 30)
@@ -583,7 +583,7 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
 
 # (t0, t1, scene, fade_in, fade_out): fades dip through the ground
 SCENES = [(0.0, 5.45, sc_intro, False, True), (5.45, 12.05, sc_size, True, True), (12.05, 16.5, sc_interior, True, True),
-          (16.5, 22.45, sc_plan, True, True), (22.45, 24.4, sc_custom_split, True, True), (24.4, 30.7, sc_custom, True, True),
+          (16.5, 22.85, sc_plan, True, False), (24.05, 30.7, sc_custom, True, True),
           (30.7, 35.4, sc_floor2, True, True), (35.4, 40.45, sc_build, True, True), (40.45, 42.4, sc_recap, True, True),
           (42.4, 44.2, sc_cta, True, False)]
 def panel(t):
