@@ -175,41 +175,61 @@ def T(word, after=0.0):
     for w, a, b in WORDS:
         if a >= after - 0.01 and re.sub(r"[^\wáéíóúñ]", "", w).lower() == word.lower(): return a
     raise KeyError(word)
-CHUNKS_TXT = ["Esta es la CASA 74,", "la joya de nuestra colección / en WHITEROOM Group.", "74 metros cuadrados,",
-              "grandes ventanales panorámicos", "y un diseño elegante.", "En su interior:", "un salón-comedor / lleno de luz natural,",
-              "dormitorios, cocina, / baño completo,", "climatización y / tecnología inteligente.", "Personalízala a tu gusto:",
-              "fachada, mobiliario,", "suelo radiante / e incluso un proyector.", "¿Necesitas más espacio?",
-              "Añade una segunda planta / y duplica su superficie.", "La fabricamos e instalamos / en tu terreno",
-              "en solo cuatro meses,", "con un precio fijo / desde la firma del contrato.", "Escribe «CASA» / en comentarios",
-              "y te ayudamos / a elegir la tuya."]
+# v6 (Polina): subtitles as in the earlier Reels: a small lead line + a big accent line («=»), words appear one by one
+CHUNKS_TXT = ["Esta es / =la CASA 74,", "la joya de nuestra colección / =en WHITEROOM Group.", "=74 metros cuadrados,",
+              "grandes / =ventanales panorámicos", "y un diseño / =elegante.", "En su / =interior:", "un salón-comedor / =lleno de luz natural,",
+              "=dormitorios, cocina, / =baño completo,", "climatización y / =tecnología inteligente.", "Personalízala / =a tu gusto:",
+              "=fachada, mobiliario,", "suelo radiante e incluso / =un proyector.", "¿Necesitas / =más espacio?",
+              "Añade / =una segunda planta", "y duplica / =su superficie.", "La fabricamos e instalamos / =en tu terreno",
+              "en solo / =cuatro meses,", "con un / =precio fijo", "desde la firma / =del contrato.", "Escribe / =«CASA»",
+              "en comentarios / y te ayudamos", "a elegir / =la tuya."]
+F_SMALL = MF(500, 40); SUB_MAXW = 900
+def tw(f, s_, tr): return sum(f.getlength(c) for c in s_) + tr * max(0, len(s_) - 1)
 CHUNKS = []; _i = 0
 for ct in CHUNKS_TXT:
-    lines = [l.strip().split() for l in ct.split("/")]; n = sum(len(l) for l in lines)
-    assert [w for l in lines for w in l] == [w for w, _, _ in WORDS[_i:_i + n]], ct
-    CHUNKS.append([lines, WORDS[_i][1], WORDS[_i + n - 1][2]]); _i += n
+    rows = []
+    for ln in ct.split("/"):
+        ln = ln.strip(); big = ln.startswith("="); ws = ln.lstrip("=").split()
+        assert [w for w, _, _ in WORDS[_i:_i + len(ws)]] == ws, ct
+        row = [(re.sub(r"\.$", "", w), a) for w, a, _ in WORDS[_i:_i + len(ws)]]; _i += len(ws)   # no trailing periods
+        if big:
+            s_ = " ".join(w for w, _ in row); size = 78
+            while size > 44:
+                f = MF(600, size); tr = -0.02 * size
+                if tw(f, s_, tr) <= SUB_MAXW: break
+                size -= 2
+            rows.append((big, row, f, tr, size * 1.04))
+        else: rows.append((big, row, F_SMALL, 0.0, 52))
+    th = sum(r[4] for r in rows); y = -th / 2; items = []
+    for big, row, f, tr, lh in rows:                     # every line centred
+        lw = tw(f, " ".join(w for w, _ in row), tr); x = -lw / 2; sp = f.getlength(" ") + tr
+        for w, ts in row: items.append((w, ts, big, f, tr, x, y - (lh * 0.1 if big else 0))); x += tw(f, w, tr) + sp
+        y += lh
+    st = rows[0][1][0][1] - 0.05; CHUNKS.append([items, st, WORDS[_i - 1][2]])
 assert _i == len(WORDS)
-for a_, b_ in zip(CHUNKS, CHUNKS[1:]): a_[2] = min(b_[1], a_[2] + 0.5)
+for a_, b_ in zip(CHUNKS, CHUNKS[1:]): a_[2] = min(b_[1], a_[2] + 0.6)
 CHUNKS[-1][2] += 0.1
-def clean(l): return re.sub(r"[.,]$", "", " ".join(l))  # no trailing periods / commas
-F_SUB = MF(600, 50)
-def sub_img(lines, col, shadow):
-    ims = [text(clean(l), F_SUB, col) for l in lines]; lh = 64; w = max(i.width for i in ims) + 40; h = lh * len(ims) + 30
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    for k, t_ in enumerate(ims): im.alpha_composite(t_, ((w - t_.width) // 2, 15 + k * lh + (lh - t_.height) // 2))
-    if shadow:
-        sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); sh.putalpha(im.getchannel("A").point(lambda v: int(v * 0.6)).filter(ImageFilter.GaussianBlur(8)))
-        out = Image.new("RGBA", im.size, (0, 0, 0, 0)); out.alpha_composite(sh, (0, 3)); out.alpha_composite(im); return out
-    return im
-_SUBC = {}
 def subs(fr, t, cy, dark):
-    for i, (lines, a, b) in enumerate(CHUNKS):
-        if a <= t < b - 0.04:
-            k = eo(prog(t, a, 0.14)) * (1 - prog(t, b - 0.12, 0.08))
-            for mode, wgt in ((1, dark), (0, 1 - dark)):
-                if wgt <= 0.01: continue
-                key = (i, mode)
-                if key not in _SUBC: _SUBC[key] = sub_img(lines, INK if mode else WHITE, not mode)
-                im = _SUBC[key]; put(fr, im, W / 2 - im.width / 2, cy - im.height / 2 + (1 - k) * 8, k * wgt)
+    for items, a, b in CHUNKS:
+        if not (a <= t < b): continue
+        out = 1 - eio(prog(t, b - 0.1, 0.1))
+        H2 = 420; txt = Image.new("RGBA", (W, H2), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
+        for mode, wgt in ((1, dark), (0, 1 - dark)):
+            if wgt <= 0.01: continue
+            lay = Image.new("RGBA", (W, H2), (0, 0, 0, 0)); d = ImageDraw.Draw(lay); base = INK if mode else WHITE
+            for w, ts, big, f, tr, x, y in items:
+                k = prog(t, ts - 0.04, 0.2 if big else 0.14)
+                if k <= 0: continue
+                k = eo(k)
+                if big: al = 0.35 + 0.65 * k; dy = (1 - k) * 26
+                else: al = k; dy = (1 - k) * 12
+                xx = W / 2 + x
+                for ch in w: d.text((xx, H2 / 2 + y + dy), ch, font=f, fill=base + (int(255 * al * out * wgt),)); xx += f.getlength(ch) + tr
+            if not mode:                                 # white over Alena: a soft shadow under the letters only
+                sh = Image.new("RGBA", lay.size, (0, 0, 0, 0)); sh.putalpha(lay.getchannel("A").filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.6)))
+                txt.alpha_composite(sh, (0, 4))
+            txt.alpha_composite(lay)
+        fr.alpha_composite(txt, (0, int(cy - H2 / 2)))
 
 # ---------------------------------------------------------------- layout: seam = bottom edge of the visual panel (0 Alena full, P split, H visual full)
 P = 1000
@@ -619,8 +639,8 @@ def end_frame(t):
     return im.convert("RGB")
 
 # v5 (Polina): on full-screen visuals the subtitles sit right under the picture, not at the bottom; they glide between places
-SUB_Y = [(0, 1510), (T_ELE + 0.2, 1510), (T_ELE + 0.6, 1230), (12.0, 1230), (12.3, 1310), (16.4, 1310), (16.7, 1630),
-         (T_CLI - 0.1, 1630), (T_CLI + 0.3, 1370), (22.9, 1370), (24.0, 1410), (30.6, 1410), (30.9, 1580), (35.3, 1580),
+SUB_Y = [(0, 1550), (T_ELE + 0.2, 1550), (T_ELE + 0.6, 1230), (12.0, 1230), (12.3, 1310), (16.4, 1310), (16.7, 1630),
+         (T_CLI - 0.1, 1630), (T_CLI + 0.3, 1370), (22.9, 1370), (24.0, 1410), (30.6, 1410), (30.9, 1650), (35.3, 1650),
          (35.6, 1420), (40.4, 1420), (40.7, 1230), (42.35, 1230), (42.65, 960), (99, 960)]
 def sub_y(t):
     for (a0, v0), (a1, v1) in zip(SUB_Y, SUB_Y[1:]):
