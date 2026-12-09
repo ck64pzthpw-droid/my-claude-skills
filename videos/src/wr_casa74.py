@@ -234,7 +234,7 @@ def subs(fr, t, cy, dark):
 # ---------------------------------------------------------------- layout: seam = bottom edge of the visual panel (0 Alena full, P split, H visual full)
 P = 1000
 T_IN = T("CASA") - 0.05
-SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.85, 0), (24.05, 0), (24.45, H),
+SEAM = [(0, 0), (T_IN + 0.45, 0), (T_IN + 1.05, P), (5.25, P), (5.6, H), (22.45, H), (22.85, 0), (24.05, 0), (24.45, H), (24.7, H), (25.05, P), (30.35, P), (30.7, H),
         (44.6, H), (45.05, 0), (99, 0)]
 JUMPS = [8.17, 16.37, 24.57, 32.77, 38.33]; HAND = (42.25, 43.05)
 def seam(t):
@@ -490,8 +490,10 @@ def sc_custom(t, f):                                     # «fachada, mobiliario
         k = eo(prog(t, ts - 0.2, 0.45)) if i else eo(prog(t, 24.25, 0.45))
         if k <= 0: continue
         im = fn(t, k) if fn is v_sofa else fn(t, ts)
-        cx = W / 2 + (i % 2 - 0.5) * (TILE + 30); cy = 590 + (i // 2) * (TILE + 30)
-        put(fr, im, cx - TILE / 2, cy - TILE / 2 + (1 - k) * 30, k)
+        sc = lerp(292 / TILE, 1.0, f); ts_ = int(TILE * sc); gap = lerp(16, 30, f)
+        if sc < 0.999: im = im.resize((ts_, ts_), Image.LANCZOS)
+        cx = W / 2 + (i % 2 - 0.5) * (ts_ + gap); cy = lerp(378, 590, f) + (i // 2) * (ts_ + gap)
+        put(fr, im, cx - ts_ / 2, cy - ts_ / 2 + (1 - k) * 30, k)
     return fr
 
 T_NEC, T_SEG, T_DUP = T("Necesitas"), T("segunda"), T("duplica")
@@ -654,7 +656,7 @@ def compose(t):
         pn = panel(tv); fr.alpha_composite(pn.crop((0, 0, W, int(round(sm)))), (0, 0))
     intro_overlay(fr, tv)
     fr.alpha_composite(WM, WM_POS)
-    if sm <= P: cy = lerp(1450, P - 95, s)
+    if sm <= P: cy = lerp(1450, P - 82, s)
     else: cy = lerp(P - 95, sub_y(tv), fullness(tv))
     dark = clamp((sm - 0.35 * P) / (0.4 * P)); subs(fr, tv, cy, dark)
     fr = fr.convert("RGB")
