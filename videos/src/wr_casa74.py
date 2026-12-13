@@ -646,7 +646,7 @@ def sc_cta(t, f):                                        # «Escribe CASA en com
     ax, ay = x0 + bw - 110, y0 + bh / 2; c.ell([ax - 45, ay - 45, ax + 45, ay + 45], fill=INK, a=k * eo(prog(t, T_ESC + 0.9, 0.3)))
     c.poly([(ax - 16, ay - 22), (ax + 24, ay), (ax - 16, ay + 22), (ax - 8, ay)], BG, k * eo(prog(t, T_ESC + 0.9, 0.3)))
     fr.alpha_composite(c.done())
-    wm = Image.open(HERE + "/refs/wr_logo_white.png").convert("RGBA"); lg = wm.resize((76, round(76 * wm.height / wm.width)), Image.LANCZOS)
+    lg = ZNAK.resize((round(60 * ZNAK.width / ZNAK.height), 60), Image.LANCZOS)          # brandbook sign in the avatar
     put(fr, lg, x0 + 90 - lg.width / 2, y0 + bh / 2 - lg.height / 2, k)
     n = int(clamp((t - T_ESC - 0.15) / 0.2, 0, 4)); s_ = "CASA"[:n]
     caret = (int(t * 2.4) % 2 == 0) or 0 < n < 4
@@ -670,13 +670,15 @@ def panel(t):
     return fr
 
 # ---------------------------------------------------------------- logo, ending
-LOGO = Image.open(HERE + "/refs/wr_logo_white.png").convert("RGBA")
+# official logo from the brandbook (Figma 1153:3, exported 13.12 to /mnt/project-files/brand/logo/)
+LOGO = Image.open(HERE + "/refs/wr_logo_brandbook_white.png").convert("RGBA"); LOGO = LOGO.crop(LOGO.getbbox())
+ZNAK = Image.open(HERE + "/refs/wr_znak_brandbook_white.png").convert("RGBA"); ZNAK = ZNAK.crop(ZNAK.getbbox())
 def logo_w(w, col=None):
     im = LOGO.resize((w, round(LOGO.height * w / LOGO.width)), Image.LANCZOS)
     if col: c = Image.new("RGBA", im.size, col + (255,)); c.putalpha(im.getchannel("A")); im = c
     return im
-WM = alpha(logo_w(280, INK), 0.92); WM_POS = ((W - WM.width) // 2, 150)
-END_LOGO = logo_w(720)
+WM = alpha(logo_w(300, INK), 0.92); WM_POS = ((W - WM.width) // 2, 150)
+END_LOGO = logo_w(760)
 VID_END = 46.95; LOGO_T = VID_END + 0.3; TOTAL = round(LOGO_T + 2.7, 2)
 _e = INT.resize((H, H), Image.LANCZOS); END_IM = _e.crop(((H - W) // 2 + 120, 0, (H - W) // 2 + 120 + W, H))
 def end_frame(t):
